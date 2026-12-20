@@ -38,6 +38,14 @@ tasks {
         relocate("com.zaxxer.hikari", "$base.hikari")
         relocate("org.bstats", "$base.bstats")
         relocate("io.leangen.geantyref", "$base.geantyref")
+        relocate("net.kyori.option", "$base.option")
+        // Provided by Paper; bundling a second copy breaks class loading across plugin boundaries.
+        dependencies {
+            exclude(dependency("net.kyori:adventure-.*:.*"))
+            exclude(dependency("net.kyori:examination-.*:.*"))
+            exclude(dependency("org.slf4j:.*:.*"))
+            exclude(dependency("org.jspecify:.*:.*"))
+        }
         // INCLUDE lets the service-file transformer see every duplicate before merging.
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mergeServiceFiles()
