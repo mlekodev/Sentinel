@@ -314,8 +314,10 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         this.deadline =
                 this.channel.eventLoop().schedule(this::expire, Math.max(10, config.timeoutSeconds), TimeUnit.SECONDS);
-        final String language =
-                this.locale != null ? this.locale : this.plugin.messages().defaultLocale();
+        // Server language unless the operator opted into each player's own game language.
+        final String language = this.plugin.messages().playerLanguage() && this.locale != null
+                ? this.locale
+                : this.plugin.messages().defaultLocale();
         final String passedReason = reason.equals("passed") ? "captcha-solved" : reason + ",captcha-solved";
         this.captcha = new CaptchaStage(
                 this.plugin,

@@ -79,7 +79,7 @@ public final class SentinelPlugin extends JavaPlugin {
     public void onEnable() {
         try {
             this.config = ConfigLoader.load(dataPath().resolve("config.yml"));
-            this.messages = new Messages(loadTranslator(), this.config.defaultLanguage);
+            this.messages = new Messages(loadTranslator(), this.config.defaultLanguage, this.config.usePlayerLanguage);
         } catch (final IOException exception) {
             throw new IllegalStateException("Could not load Sentinel configuration", exception);
         }
@@ -135,7 +135,7 @@ public final class SentinelPlugin extends JavaPlugin {
     /** Reloads {@code config.yml} and all languages. */
     public void reload() throws IOException {
         final SentinelConfig newConfig = ConfigLoader.load(dataPath().resolve("config.yml"));
-        this.messages.update(loadTranslator(), newConfig.defaultLanguage);
+        this.messages.update(loadTranslator(), newConfig.defaultLanguage, newConfig.usePlayerLanguage);
         this.network.configure(newConfig.network);
         this.config = newConfig;
     }

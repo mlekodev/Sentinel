@@ -4,29 +4,28 @@
 prefix: "<wordmark> <deep>»</deep> "
 
 limbo:
-  verifying: "<muted>Verifying your connection, hold still...</muted>"
-  passed: "<success>Verified.</success> <text>Welcome!</text>"
-
+  verifying: "<muted>Please wait a moment...</muted>"
+  passed: "<success>All done!</success> <text>Have fun!</text>"
 captcha:
   prompt:
     task:
-      all: "<text><hint>Type <primary>all</primary> the characters <primary><order></primary>.</text>"
-      color: "<text><hint>Type only the <primary><ink></primary> characters, <primary><order></primary>.</text>"
-      not-color: "<text><hint>Type every character that is <primary>not <ink></primary>, <primary><order></primary>.</text>"
-      digits: "<text><hint>Type only the <primary>digits</primary>, <primary><order></primary>.</text>"
-      letters: "<text><hint>Type only the <primary>letters</primary>, <primary><order></primary>.</text>"
-      odd: "<text><hint>Type <primary>every other character starting with the first</primary> (counting from the left), <primary><order></primary>.</text>"
-      even: "<text><hint>Type <primary>every other character starting with the second</primary> (counting from the left), <primary><order></primary>.</text>"
-      marked: "<text><hint>Type only the <primary>underlined</primary> characters, <primary><order></primary>.</text>"
-    counting: "<text>How many <primary><shape></primary> do you see? Type the number.</text>"
-    rotation: "<text>Which shape is <primary>upright</primary>? Type its number.</text>"
-  attempts-left: "<muted>Wrong answer. <primary><attempts></primary> attempt(s) left.</muted>"
+      all: "<text><hint>Type <primary>all</primary> of them in chat, <primary><order></primary>.</text>"
+      color: "<text><hint>Type only the <primary><ink></primary> ones in chat, <primary><order></primary>.</text>"
+      not-color: "<text><hint>Type all of them in chat, but <primary>skip the <ink></primary> ones</primary>. Go <primary><order></primary>.</text>"
+      digits: "<text><hint>Type only the <primary>numbers</primary> in chat, <primary><order></primary>.</text>"
+      letters: "<text><hint>Type only the <primary>letters</primary> in chat, <primary><order></primary>.</text>"
+      odd: "<text><hint>Type the <primary>1st, 3rd, 5th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
+      even: "<text><hint>Type the <primary>2nd, 4th, 6th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
+      marked: "<text><hint>Type only the ones with a <primary>line under them</primary> in chat, <primary><order></primary>.</text>"
+    counting: "<text>How many <primary><shape></primary> can you see? Type the number in chat.</text>"
+    rotation: "<text>Which shape is <primary>standing straight</primary>? Type its number in chat.</text>"
+  attempts-left: "<muted>Oops, that is not right. Try again! Tries left: <primary><attempts></primary></muted>"
   order:
     forward: "from left to right"
-    reverse: "from right to left"
+    reverse: "backwards, from right to left"
   hint:
-    static: "Look at the map. "
-    temporal: "Watch the map: each character shows up only for a moment. "
+    static: "Look at the map in your hand. "
+    temporal: "Look at the map in your hand. Letters and numbers pop up one at a time. "
   color:
     red: "red"
     blue: "blue"
@@ -41,23 +40,22 @@ disconnect:
   failed:
     - "<wordmark>"
     - ""
-    - "<text>We could not verify your connection.</text>"
-    - "<muted>Please rejoin. If this keeps happening, contact the server staff.</muted>"
+    - "<text>Something went wrong.</text>"
+    - "<muted>Please join again. If it keeps happening, ask the server staff for help.</muted>"
   network:
     - "<wordmark>"
     - ""
-    - "<text>Connections from <primary><category></primary> networks are not allowed.</text>"
-    - "<muted>Disable your VPN or proxy and try again.</muted>"
+    - "<text>You can not join from a <primary><category></primary> network.</text>"
+    - "<muted>Turn off your VPN and join again.</muted>"
   rate-limited:
     - "<wordmark>"
     - ""
-    - "<text>Too many connection attempts.</text>"
-    - "<muted>Wait <primary><seconds>s</primary> before rejoining.</muted>"
+    - "<text>You tried to join too many times.</text>"
+    - "<muted>Wait <primary><seconds> seconds</primary>, then join again.</muted>"
   bot:
     - "<wordmark>"
     - ""
-    - "<text>Automated behaviour detected.</text>"
-
+    - "<text>We think you are a bot.</text>"
 command:
   invalid-ip: "<prefix><primary><input></primary> <text>is not a valid IP address.</text>"
   unknown-player: "<prefix><primary>Unknown player <player>.</primary>"

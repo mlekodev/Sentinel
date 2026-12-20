@@ -44,16 +44,23 @@ public final class Messages {
 
     private volatile Translator translator;
     private volatile String consoleLocale;
+    private volatile boolean playerLanguage;
 
-    public Messages(final Translator translator, final String consoleLocale) {
+    /**
+     * @param consoleLocale the server language, used for the console and, unless {@code playerLanguage}, players
+     * @param playerLanguage whether players get messages in their own game language
+     */
+    public Messages(final Translator translator, final String consoleLocale, final boolean playerLanguage) {
         this.translator = translator;
         this.consoleLocale = consoleLocale;
+        this.playerLanguage = playerLanguage;
     }
 
     /** Swaps languages after {@code /sentinel reload}. */
-    public void update(final Translator newTranslator, final String newConsoleLocale) {
+    public void update(final Translator newTranslator, final String newConsoleLocale, final boolean newPlayerLanguage) {
         this.translator = newTranslator;
         this.consoleLocale = newConsoleLocale;
+        this.playerLanguage = newPlayerLanguage;
     }
 
     public Component render(final String locale, final String key, final TagResolver... placeholders) {
@@ -89,13 +96,18 @@ public final class Messages {
         return "network.category." + category.name().toLowerCase(Locale.ROOT);
     }
 
-    /** Language used for the console and when a recipient's locale is unknown. */
+    /** Whether players get messages in their own game language instead of the server language. */
+    public boolean playerLanguage() {
+        return this.playerLanguage;
+    }
+
+    /** The server language, used for the console and for players unless {@link #playerLanguage()}. */
     public String defaultLocale() {
         return this.consoleLocale;
     }
 
     public String localeOf(final CommandSender sender) {
-        if (sender instanceof final Player player) {
+        if (this.playerLanguage && sender instanceof final Player player) {
             final Locale locale = player.locale();
             return locale.toString();
         }

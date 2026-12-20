@@ -3,29 +3,28 @@
 prefix: "<wordmark> <deep>»</deep> "
 
 limbo:
-  verifying: "<muted>Weryfikujemy Twoje połączenie, nie ruszaj się...</muted>"
-  passed: "<success>Zweryfikowano.</success> <text>Witaj!</text>"
-
+  verifying: "<muted>Sprawdzamy połączenie. Poczekaj chwilę...</muted>"
+  passed: "<success>Gotowe!</success> <text>Witaj!</text>"
 captcha:
   prompt:
     task:
-      all: "<text><hint>Wpisz <primary>wszystkie</primary> znaki <primary><order></primary>.</text>"
-      color: "<text><hint>Wpisz tylko <primary><ink></primary> znaki, <primary><order></primary>.</text>"
-      not-color: "<text><hint>Wpisz znaki, które <primary>nie są <ink></primary>, <primary><order></primary>.</text>"
-      digits: "<text><hint>Wpisz tylko <primary>cyfry</primary>, <primary><order></primary>.</text>"
-      letters: "<text><hint>Wpisz tylko <primary>litery</primary>, <primary><order></primary>.</text>"
-      odd: "<text><hint>Wpisz <primary>co drugi znak, zaczynając od pierwszego</primary> (licząc od lewej), <primary><order></primary>.</text>"
-      even: "<text><hint>Wpisz <primary>co drugi znak, zaczynając od drugiego</primary> (licząc od lewej), <primary><order></primary>.</text>"
-      marked: "<text><hint>Wpisz tylko <primary>podkreślone</primary> znaki, <primary><order></primary>.</text>"
-    counting: "<text>Ile widzisz <primary><shape></primary>? Wpisz liczbę.</text>"
-    rotation: "<text>Który kształt stoi <primary>prosto</primary>? Wpisz jego numer.</text>"
-  attempts-left: "<muted>Zła odpowiedź. Pozostało prób: <primary><attempts></primary>.</muted>"
+      all: "<text><hint>Napisz na czacie <primary>wszystkie</primary> litery i cyfry, <primary><order></primary>.</text>"
+      color: "<text><hint>Napisz na czacie tylko <primary><ink></primary> litery i cyfry, <primary><order></primary>.</text>"
+      not-color: "<text><hint>Napisz na czacie litery i cyfry, które <primary>nie są <ink></primary>, <primary><order></primary>.</text>"
+      digits: "<text><hint>Napisz na czacie tylko <primary>cyfry</primary>, <primary><order></primary>.</text>"
+      letters: "<text><hint>Napisz na czacie tylko <primary>litery</primary>, <primary><order></primary>.</text>"
+      odd: "<text><hint>Napisz na czacie <primary>1., 3., 5. itd.</primary> znak (licz od lewej), <primary><order></primary>.</text>"
+      even: "<text><hint>Napisz na czacie <primary>2., 4., 6. itd.</primary> znak (licz od lewej), <primary><order></primary>.</text>"
+      marked: "<text><hint>Napisz na czacie tylko <primary>podkreślone</primary> litery i cyfry, <primary><order></primary>.</text>"
+    counting: "<text>Ile widzisz <primary><shape></primary>? Napisz liczbę na czacie.</text>"
+    rotation: "<text>Który kształt <primary>nie jest przechylony</primary>? Napisz jego numer na czacie.</text>"
+  attempts-left: "<muted>Źle. Zostało prób: <primary><attempts></primary>.</muted>"
   order:
     forward: "od lewej do prawej"
-    reverse: "od prawej do lewej"
+    reverse: "od końca, czyli od prawej do lewej"
   hint:
-    static: "Spójrz na mapę. "
-    temporal: "Obserwuj mapę: każdy znak pojawia się tylko na chwilę. "
+    static: "Spójrz na mapę w ręce. "
+    temporal: "Patrz na mapę w ręce. Znaki pojawiają się po kolei. "
   color:
     red: "czerwone"
     blue: "niebieskie"
@@ -40,23 +39,22 @@ disconnect:
   failed:
     - "<wordmark>"
     - ""
-    - "<text>Nie udało się zweryfikować Twojego połączenia.</text>"
-    - "<muted>Wejdź ponownie. Jeśli problem się powtarza, skontaktuj się z administracją.</muted>"
+    - "<text>Nie udało się sprawdzić Twojego połączenia.</text>"
+    - "<muted>Wejdź jeszcze raz. Jeśli to się powtarza, napisz do administracji.</muted>"
   network:
     - "<wordmark>"
     - ""
-    - "<text>Połączenia z sieci typu <primary><category></primary> są niedozwolone.</text>"
-    - "<muted>Wyłącz VPN lub proxy i spróbuj ponownie.</muted>"
+    - "<text>Wejście z sieci <primary><category></primary> jest zablokowane.</text>"
+    - "<muted>Wyłącz VPN lub proxy i wejdź jeszcze raz.</muted>"
   rate-limited:
     - "<wordmark>"
     - ""
-    - "<text>Zbyt wiele prób połączenia.</text>"
-    - "<muted>Odczekaj <primary><seconds>s</primary> przed ponownym wejściem.</muted>"
+    - "<text>Za dużo prób wejścia.</text>"
+    - "<muted>Poczekaj <primary><seconds> s</primary> i wejdź jeszcze raz.</muted>"
   bot:
     - "<wordmark>"
     - ""
-    - "<text>Wykryto zautomatyzowane zachowanie.</text>"
-
+    - "<text>Wykryliśmy bota.</text>"
 command:
   invalid-ip: "<prefix><primary><input></primary> <text>to nie jest poprawny adres IP.</text>"
   unknown-player: "<prefix><primary>Nieznany gracz <player>.</primary>"

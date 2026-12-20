@@ -35,8 +35,11 @@ public final class SentinelConfig {
     @Comment("Internal schema version. Do not edit.")
     public int version = CURRENT_VERSION;
 
-    @Comment("Language used when a player's locale has no translation, and for the console.")
+    @Comment("Language of every message, a file from lang/ such as en_US or pl_PL.")
     public String defaultLanguage = "en_US";
+
+    @Comment("Show players messages in their own game language instead of the server language.")
+    public boolean usePlayerLanguage = false;
 
     public PacketLimiter packetLimiter = new PacketLimiter();
     public Network network = new Network();
