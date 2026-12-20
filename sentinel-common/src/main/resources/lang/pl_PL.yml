@@ -9,10 +9,21 @@ limbo:
 captcha:
   prompt:
     glyphs: "<text>Wpisz <primary>znaki</primary> widoczne na mapie.</text>"
+    glyphs-reverse: "<text>Wpisz <primary>znaki</primary> z mapy <primary>od prawej do lewej</primary>.</text>"
+    glyphs-color: "<text>Wpisz tylko <primary><ink></primary> znaki z mapy.</text>"
     counting: "<text>Ile widzisz <primary><shape></primary>? Wpisz liczbę.</text>"
     rotation: "<text>Który kształt stoi <primary>prosto</primary>? Wpisz jego numer.</text>"
     temporal: "<text>Obserwuj mapę i wpisz <primary>znaki</primary>, które się pojawią.</text>"
   attempts-left: "<muted>Zła odpowiedź. Pozostało prób: <primary><attempts></primary>.</muted>"
+  color:
+    red: "czerwone"
+    blue: "niebieskie"
+    green: "zielone"
+    yellow: "żółte"
+    purple: "fioletowe"
+    cyan: "turkusowe"
+    white: "białe"
+    black: "czarne"
 
 disconnect:
   failed:

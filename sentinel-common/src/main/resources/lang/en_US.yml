@@ -10,10 +10,21 @@ limbo:
 captcha:
   prompt:
     glyphs: "<text>Type the <primary>characters</primary> shown on the map.</text>"
+    glyphs-reverse: "<text>Type the <primary>characters</primary> shown on the map <primary>from right to left</primary>.</text>"
+    glyphs-color: "<text>Type only the <primary><ink></primary> characters shown on the map.</text>"
     counting: "<text>How many <primary><shape></primary> do you see? Type the number.</text>"
     rotation: "<text>Which shape is <primary>upright</primary>? Type its number.</text>"
     temporal: "<text>Watch the map and type the <primary>characters</primary> that appear.</text>"
   attempts-left: "<muted>Wrong answer. <primary><attempts></primary> attempt(s) left.</muted>"
+  color:
+    red: "red"
+    blue: "blue"
+    green: "green"
+    yellow: "yellow"
+    purple: "purple"
+    cyan: "cyan"
+    white: "white"
+    black: "black"
 
 disconnect:
   failed:
