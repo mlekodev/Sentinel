@@ -4,28 +4,28 @@
 prefix: "<wordmark> <deep>»</deep> "
 
 limbo:
-  verifying: "<muted>Please wait a moment...</muted>"
+  verifying: "<muted>Checking that you are not a bot. One moment...</muted>"
   passed: "<success>All done!</success> <text>Have fun!</text>"
 captcha:
   prompt:
     task:
       all: "<text><hint>Type <primary>all</primary> of them in chat, <primary><order></primary>.</text>"
       color: "<text><hint>Type only the <primary><ink></primary> ones in chat, <primary><order></primary>.</text>"
-      not-color: "<text><hint>Type all of them in chat, but <primary>skip the <ink> ones</primary>. Go <primary><order></primary>.</text>"
+      not-color: "<text><hint>Type the ones that are <primary>not <ink></primary> in chat. Go <primary><order></primary>.</text>"
       digits: "<text><hint>Type only the <primary>numbers</primary> in chat, <primary><order></primary>.</text>"
       letters: "<text><hint>Type only the <primary>letters</primary> in chat, <primary><order></primary>.</text>"
-      odd: "<text><hint>Type the <primary>1st, 3rd, 5th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
-      even: "<text><hint>Type the <primary>2nd, 4th, 6th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
+      odd: "<text><hint>Type the <primary>1st, 3rd, 5th</primary> ones in chat (count from the left). Go <primary><order></primary>.</text>"
+      even: "<text><hint>Type the <primary>2nd, 4th, 6th</primary> ones in chat (count from the left). Go <primary><order></primary>.</text>"
       marked: "<text><hint>Type only the ones with a <primary>line under them</primary> in chat, <primary><order></primary>.</text>"
-    counting: "<text><hint>How many <primary><ink-a> <shape-a></primary> can you see? And how many <primary><ink-b> <shape-b></primary>? Type the two numbers in chat, like this: 3 5</text>"
-    rotation: "<text><hint>Some <primary><object></primary> are <primary>standing straight</primary>. Type their letters in chat. Start at the top left and go row by row.</text>"
-  attempts-left: "<muted>Oops, that is not right. Try again! Tries left: <primary><attempts></primary></muted>"
+    counting: "<text><hint>How many <primary><ink-a> <shape-a></primary> can you see? And how many <primary><ink-b> <shape-b></primary>? Type both numbers in chat, like 3 5</text>"
+    rotation: "<text><hint>Some <primary><object></primary> are <primary>standing straight</primary>. Type their letters in chat. Read like a book: from the left, row by row.</text>"
+  attempts-left: "<muted>Wrong. Try again! Tries left: <primary><attempts></primary></muted>"
   order:
     forward: "from left to right"
-    reverse: "backwards, from right to left"
+    reverse: "from right to left"
   hint:
     static: "Look at the map in your hand. "
-    temporal: "Look at the map in your hand. Letters and numbers pop up one at a time. "
+    temporal: "Look at the map in your hand. They show up one at a time. "
   shape:
     circle: "circles"
     triangle: "triangles"
@@ -37,7 +37,7 @@ captcha:
     green: "green"
     yellow: "yellow"
     purple: "purple"
-    cyan: "cyan"
+    cyan: "light blue"
     white: "white"
     black: "black"
   object:
@@ -50,7 +50,7 @@ captcha:
     green: "green"
     yellow: "yellow"
     purple: "purple"
-    cyan: "cyan"
+    cyan: "light blue"
     white: "white"
     black: "black"
 
@@ -73,27 +73,27 @@ disconnect:
   bot:
     - "<wordmark>"
     - ""
-    - "<text>We think you are a bot.</text>"
+    - "<text>This account was marked as a bot.</text>"
 command:
-  invalid-ip: "<prefix><primary><input></primary> <text>is not a valid IP address.</text>"
-  unknown-player: "<prefix><primary>Unknown player <player>.</primary>"
-  no-permission: "<prefix><primary>You don't have permission to do that.</primary>"
-  reloaded: "<prefix><text>Configuration reloaded in <primary><ms> ms</primary>.</text>"
+  invalid-ip: "<prefix><primary><input></primary> <text>is not an IP address.</text>"
+  unknown-player: "<prefix><primary>There is no player <player>.</primary>"
+  no-permission: "<prefix><primary>You can not do that.</primary>"
+  reloaded: "<prefix><text>Reloaded in <primary><ms> ms</primary>.</text>"
   attack:
     enabled: "<prefix><text>Attack mode <primary>enabled</primary>.</text>"
     disabled: "<prefix><text>Attack mode <success>disabled</success>.</text>"
-  verify: "<prefix><text><primary><player></primary> can skip the check on their next join.</text>"
+  verify: "<prefix><text><primary><player></primary> will join next time without the check.</text>"
   lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
   status:
     - "<prefix><text>Status</text>"
     - "  <muted>Attack mode</muted> <primary><attack></primary>"
-    - "  <muted>Verified / blocked (last minute)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
-    - "  <muted>In limbo</muted> <primary><limbo></primary>"
+    - "  <muted>Let in / blocked (last minute)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
+    - "  <muted>Being checked now</muted> <primary><limbo></primary>"
 
 alert:
-  bot: "<prefix><primary>Banned</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
-  attack-started: "<prefix><primary>Attack detected.</primary> <text>Hardened mode enabled.</text>"
-  attack-ended: "<prefix><success>Attack ended.</success> <text>Back to normal.</text>"
+  bot: "<prefix><primary>Banned:</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
+  attack-started: "<prefix><primary>Bot attack!</primary> <text>The captcha got a new look.</text>"
+  attack-ended: "<prefix><success>The attack is over.</success>"
 
 network:
   category:

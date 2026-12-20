@@ -36,7 +36,7 @@ public final class SentinelConfig {
     public int version = CURRENT_VERSION;
 
     @Comment("Language of every message, a file from lang/ such as en_US or pl_PL.")
-    public String defaultLanguage = "en_US";
+    public String defaultLanguage = "pl_PL";
 
     @Comment("Show players messages in their own game language instead of the server language.")
     public boolean usePlayerLanguage = false;

@@ -36,4 +36,4 @@ A model trained on captchas from one place should not work anywhere else, and no
 | `timeout-seconds` | `45` | Time allowed to answer. |
 | `min-difficulty` | `1.0` | `1.0` always uses the hardest settings that a person can still read. |
 
-The captcha is shown in the server language (`default-language`). Bundled languages are English (`en_US`) and Polish (`pl_PL`).
+The captcha is shown in the server language (`default-language`). Bundled languages are Polish (`pl_PL`, the default) and English (`en_US`).

@@ -1,32 +1,33 @@
 # Sentinel — polski (pl_PL). Klucze muszą odpowiadać plikowi en_US.yml.
+# Pisz krótko i prosto, tak żeby zrozumiało to dziecko.
 
 prefix: "<wordmark> <deep>»</deep> "
 
 limbo:
-  verifying: "<muted>Sprawdzamy połączenie. Poczekaj chwilę...</muted>"
-  passed: "<success>Gotowe!</success> <text>Witaj!</text>"
+  verifying: "<muted>Sprawdzamy, czy nie jesteś botem. Chwilka...</muted>"
+  passed: "<success>Gotowe!</success> <text>Miłej gry!</text>"
 captcha:
   prompt:
     task:
-      all: "<text><hint>Napisz na czacie <primary>wszystkie</primary> litery i cyfry, <primary><order></primary>.</text>"
-      color: "<text><hint>Napisz na czacie tylko <primary><ink></primary> litery i cyfry, <primary><order></primary>.</text>"
-      not-color: "<text><hint>Napisz na czacie litery i cyfry, które <primary>nie są <ink></primary>, <primary><order></primary>.</text>"
-      digits: "<text><hint>Napisz na czacie tylko <primary>cyfry</primary>, <primary><order></primary>.</text>"
-      letters: "<text><hint>Napisz na czacie tylko <primary>litery</primary>, <primary><order></primary>.</text>"
-      odd: "<text><hint>Napisz na czacie <primary>1., 3., 5. itd.</primary> znak (licz od lewej), <primary><order></primary>.</text>"
-      even: "<text><hint>Napisz na czacie <primary>2., 4., 6. itd.</primary> znak (licz od lewej), <primary><order></primary>.</text>"
-      marked: "<text><hint>Napisz na czacie tylko <primary>podkreślone</primary> litery i cyfry, <primary><order></primary>.</text>"
-    counting: "<text><hint>Ile widzisz <primary><ink-a> <shape-a></primary>? A ile <primary><ink-b> <shape-b></primary>? Napisz obie liczby na czacie, na przykład: 3 5</text>"
-    rotation: "<text><hint>Niektóre <primary><object></primary> <primary>stoją prosto</primary>. Napisz na czacie ich litery. Zacznij od lewej u góry i idź rzędami.</text>"
-  attempts-left: "<muted>Źle. Zostało prób: <primary><attempts></primary>.</muted>"
+      all: "<text><hint>Wpisz na czacie <primary>wszystkie</primary> znaki <primary><order></primary>.</text>"
+      color: "<text><hint>Wpisz na czacie tylko <primary><ink></primary> znaki <primary><order></primary>.</text>"
+      not-color: "<text><hint>Wpisz na czacie znaki, które <primary>nie są <ink></primary>. Pisz <primary><order></primary>.</text>"
+      digits: "<text><hint>Wpisz na czacie tylko <primary>cyfry</primary> <primary><order></primary>.</text>"
+      letters: "<text><hint>Wpisz na czacie tylko <primary>litery</primary> <primary><order></primary>.</text>"
+      odd: "<text><hint>Wpisz na czacie <primary>1., 3., 5.</primary> znak (licz od lewej). Pisz je <primary><order></primary>.</text>"
+      even: "<text><hint>Wpisz na czacie <primary>2., 4., 6.</primary> znak (licz od lewej). Pisz je <primary><order></primary>.</text>"
+      marked: "<text><hint>Wpisz na czacie tylko <primary>podkreślone</primary> znaki <primary><order></primary>.</text>"
+    counting: "<text><hint>Ile jest <primary><ink-a> <shape-a></primary>? A ile <primary><ink-b> <shape-b></primary>? Wpisz obie liczby na czacie, np. 3 5</text>"
+    rotation: "<text><hint>Niektóre <primary><object></primary> stoją <primary>prosto</primary>. Wpisz na czacie ich litery. Czytaj jak w książce: od lewej, rząd po rzędzie.</text>"
+  attempts-left: "<muted>Źle. Spróbuj jeszcze raz! Zostało prób: <primary><attempts></primary></muted>"
   order:
     forward: "od lewej do prawej"
-    reverse: "od końca, czyli od prawej do lewej"
+    reverse: "od prawej do lewej"
   hint:
     static: "Spójrz na mapę w ręce. "
-    temporal: "Patrz na mapę w ręce. Znaki pojawiają się po kolei. "
+    temporal: "Spójrz na mapę w ręce. Znaki pokazują się po kolei. "
   shape:
-    circle: "kół"
+    circle: "kółek"
     triangle: "trójkątów"
     square: "kwadratów"
     star: "gwiazdek"
@@ -36,7 +37,7 @@ captcha:
     green: "zielonych"
     yellow: "żółtych"
     purple: "fioletowych"
-    cyan: "turkusowych"
+    cyan: "jasnoniebieskich"
     white: "białych"
     black: "czarnych"
   object:
@@ -49,7 +50,7 @@ captcha:
     green: "zielone"
     yellow: "żółte"
     purple: "fioletowe"
-    cyan: "turkusowe"
+    cyan: "jasnoniebieskie"
     white: "białe"
     black: "czarne"
 
@@ -57,13 +58,13 @@ disconnect:
   failed:
     - "<wordmark>"
     - ""
-    - "<text>Nie udało się sprawdzić Twojego połączenia.</text>"
+    - "<text>Coś poszło nie tak.</text>"
     - "<muted>Wejdź jeszcze raz. Jeśli to się powtarza, napisz do administracji.</muted>"
   network:
     - "<wordmark>"
     - ""
-    - "<text>Wejście z sieci <primary><category></primary> jest zablokowane.</text>"
-    - "<muted>Wyłącz VPN lub proxy i wejdź jeszcze raz.</muted>"
+    - "<text>Nie możesz wejść z sieci <primary><category></primary>.</text>"
+    - "<muted>Wyłącz VPN i wejdź jeszcze raz.</muted>"
   rate-limited:
     - "<wordmark>"
     - ""
@@ -72,33 +73,33 @@ disconnect:
   bot:
     - "<wordmark>"
     - ""
-    - "<text>Wykryliśmy bota.</text>"
+    - "<text>To konto zostało uznane za bota.</text>"
 command:
-  invalid-ip: "<prefix><primary><input></primary> <text>to nie jest poprawny adres IP.</text>"
-  unknown-player: "<prefix><primary>Nieznany gracz <player>.</primary>"
-  no-permission: "<prefix><primary>Nie masz do tego uprawnień.</primary>"
-  reloaded: "<prefix><text>Konfiguracja przeładowana w <primary><ms> ms</primary>.</text>"
+  invalid-ip: "<prefix><primary><input></primary> <text>to nie jest adres IP.</text>"
+  unknown-player: "<prefix><primary>Nie ma gracza <player>.</primary>"
+  no-permission: "<prefix><primary>Nie możesz tego zrobić.</primary>"
+  reloaded: "<prefix><text>Przeładowano w <primary><ms> ms</primary>.</text>"
   attack:
     enabled: "<prefix><text>Tryb ataku <primary>włączony</primary>.</text>"
     disabled: "<prefix><text>Tryb ataku <success>wyłączony</success>.</text>"
-  verify: "<prefix><text><primary><player></primary> pominie sprawdzanie przy następnym wejściu.</text>"
+  verify: "<prefix><text><primary><player></primary> wejdzie następnym razem bez sprawdzania.</text>"
   lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
   status:
     - "<prefix><text>Status</text>"
     - "  <muted>Tryb ataku</muted> <primary><attack></primary>"
-    - "  <muted>Zweryfikowani / zablokowani (ostatnia minuta)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
-    - "  <muted>W limbo</muted> <primary><limbo></primary>"
+    - "  <muted>Wpuszczeni / zablokowani (ostatnia minuta)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
+    - "  <muted>Teraz sprawdzani</muted> <primary><limbo></primary>"
 
 alert:
-  bot: "<prefix><primary>Zbanowano</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
-  attack-started: "<prefix><primary>Wykryto atak.</primary> <text>Włączono tryb wzmocniony.</text>"
-  attack-ended: "<prefix><success>Atak zakończony.</success> <text>Powrót do normalnego trybu.</text>"
+  bot: "<prefix><primary>Ban:</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
+  attack-started: "<prefix><primary>Atak botów!</primary> <text>Captcha dostała nowy wygląd.</text>"
+  attack-ended: "<prefix><success>Atak się skończył.</success>"
 
 network:
   category:
     residential: "domowej"
     mobile: "komórkowej"
-    hosting: "centrum danych"
+    hosting: "serwerowni"
     vpn: "VPN lub proxy"
     tor: "Tor"
     unknown: "nieznanej"

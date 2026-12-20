@@ -24,7 +24,7 @@ These sections are read once at startup. **Restart the server** after changing t
 
 | Option | Default | Meaning |
 |---|---|---|
-| `default-language` | `en_US` | Language of every message, a file from `lang/`. Bundled: `en_US`, `pl_PL`. |
+| `default-language` | `pl_PL` | Language of every message, a file from `lang/`. Bundled: `en_US`, `pl_PL`. |
 | `use-player-language` | `false` | Show each player messages in their own game language instead. Most players run the game in English, so the server language is usually the better choice. |
 
 Missing keys in your language files are filled from the bundled defaults on startup, so edited files keep working after an update.
