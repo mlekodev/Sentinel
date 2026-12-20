@@ -1,4 +1,14 @@
+<div align="center">
+
+<a href="README.md"><img src="../.github/assets/logo-128.png" alt="Sentinel" width="56"></a>
+
 # Network filter
+
+<sub>[Docs home](README.md) · [Configuration](configuration.md) · [Verification](verification.md) · [Captcha](captcha.md) · [Network filter](network-filter.md) · [In-game detection](detection.md) · [Commands](commands.md)</sub>
+
+</div>
+
+---
 
 Bots usually connect from rented servers, VPNs or Tor, because those are cheap and easy to rotate. Real players connect from home broadband or a mobile network. The network filter lets in only the second kind.
 
@@ -57,3 +67,13 @@ network:
 ## Behind a proxy
 
 If players connect through BungeeCord or Velocity, the backend server only sees the proxy's address unless IP forwarding is set up. Enable forwarding (Velocity modern forwarding or BungeeCord `ip_forward`) so Sentinel sees each player's real address.
+
+---
+
+<div align="center">
+
+<sub>← [Captcha](captcha.md) · [Docs home](README.md) · [In-game detection](detection.md) →</sub>
+
+<sub>Need help? [Discord](https://discord.gg/getsentinel) · [getsentinel.xyz](https://getsentinel.xyz/)</sub>
+
+</div>

@@ -1,4 +1,14 @@
+<div align="center">
+
+<a href="README.md"><img src="../.github/assets/logo-128.png" alt="Sentinel" width="56"></a>
+
 # Configuration
+
+<sub>[Docs home](README.md) · [Configuration](configuration.md) · [Verification](verification.md) · [Captcha](captcha.md) · [Network filter](network-filter.md) · [In-game detection](detection.md) · [Commands](commands.md)</sub>
+
+</div>
+
+---
 
 Sentinel writes `plugins/Sentinel/config.yml` on first start. Every option has a comment in the file itself; this page explains what each section does and what to change for common setups.
 
@@ -114,3 +124,13 @@ Bans use the server's normal ban list, so `/pardon` and `/pardon-ip` undo them.
 | `cooldown-seconds` | `60` | Calm seconds in a row before it switches off. |
 
 When attack mode starts, the captcha seed changes at once and staff with `sentinel.alerts` get a message. It also forces the captcha in `SUSPICIOUS` and `ATTACK` modes and raises difficulty; with the defaults (`ALWAYS`, `min-difficulty: 1.0`) those are already at maximum.
+
+---
+
+<div align="center">
+
+<sub>[Docs home](README.md) · [Verification](verification.md) →</sub>
+
+<sub>Need help? [Discord](https://discord.gg/getsentinel) · [getsentinel.xyz](https://getsentinel.xyz/)</sub>
+
+</div>

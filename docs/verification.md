@@ -1,4 +1,14 @@
-# Verification (limbo)
+<div align="center">
+
+<a href="README.md"><img src="../.github/assets/logo-128.png" alt="Sentinel" width="56"></a>
+
+# Verification
+
+<sub>[Docs home](README.md) · [Configuration](configuration.md) · [Verification](verification.md) · [Captcha](captcha.md) · [Network filter](network-filter.md) · [In-game detection](detection.md) · [Commands](commands.md)</sub>
+
+</div>
+
+---
 
 Every new connection is held in a small virtual world before it reaches your server. Sentinel runs protocol checks there, then shows a captcha. Only a connection that passes both joins the real game.
 
@@ -38,3 +48,13 @@ Limbo: SomeBot rejected (chunk-batch:impossible-chunk-rate,rotation-continuity:y
 With the default `remember-days: 0`, every join is verified. A higher value lets a player rejoin without checks for that many days. Verified players are kept in memory only, so a restart always verifies everyone again.
 
 If a real player is stuck on a check, `/sentinel verify <player>` lets their next join skip the limbo and the captcha once.
+
+---
+
+<div align="center">
+
+<sub>← [Configuration](configuration.md) · [Docs home](README.md) · [Captcha](captcha.md) →</sub>
+
+<sub>Need help? [Discord](https://discord.gg/getsentinel) · [getsentinel.xyz](https://getsentinel.xyz/)</sub>
+
+</div>

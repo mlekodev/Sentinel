@@ -1,4 +1,14 @@
-# Commands and permissions
+<div align="center">
+
+<a href="README.md"><img src="../.github/assets/logo-128.png" alt="Sentinel" width="56"></a>
+
+# Commands
+
+<sub>[Docs home](README.md) · [Configuration](configuration.md) · [Verification](verification.md) · [Captcha](captcha.md) · [Network filter](network-filter.md) · [In-game detection](detection.md) · [Commands](commands.md)</sub>
+
+</div>
+
+---
 
 All commands live under `/sentinel` and need `sentinel.command`. Each subcommand has its own permission on top.
 
@@ -18,3 +28,13 @@ All commands live under `/sentinel` and need `sentinel.command`. Each subcommand
 | `sentinel.alerts` | Receive staff messages in chat: attack mode started or ended, and every player banned as a bot. |
 
 By default all permissions are given to server operators only.
+
+---
+
+<div align="center">
+
+<sub>← [In-game detection](detection.md) · [Docs home](README.md)</sub>
+
+<sub>Need help? [Discord](https://discord.gg/getsentinel) · [getsentinel.xyz](https://getsentinel.xyz/)</sub>
+
+</div>

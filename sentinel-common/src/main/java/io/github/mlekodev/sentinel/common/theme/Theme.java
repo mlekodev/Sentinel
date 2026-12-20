@@ -55,8 +55,8 @@ public enum Theme {
         return this.hex;
     }
 
-    /** The gradient used for the Sentinel wordmark. */
+    /** The wordmark, white fading into brand red like the banner. */
     public static String wordmark() {
-        return "<gradient:" + PRIMARY.hex + ":" + DEEP.hex + "><bold>Sentinel</bold></gradient>";
+        return "<gradient:#FFFFFF:" + PRIMARY.hex + "><bold>SENTINEL</bold></gradient>";
     }
 }

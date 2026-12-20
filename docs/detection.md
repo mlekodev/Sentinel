@@ -1,4 +1,14 @@
+<div align="center">
+
+<a href="README.md"><img src="../.github/assets/logo-128.png" alt="Sentinel" width="56"></a>
+
 # In-game detection
+
+<sub>[Docs home](README.md) · [Configuration](configuration.md) · [Verification](verification.md) · [Captcha](captcha.md) · [Network filter](network-filter.md) · [In-game detection](detection.md) · [Commands](commands.md)</sub>
+
+</div>
+
+---
 
 Some bots pass the limbo and the captcha, for example when a person solves captchas for a bot farm. Sentinel keeps watching players who joined in the last **10 minutes** for the signs of a bot wave. Anything recognised as a bot is banned at once. There is no "alert only" mode.
 
@@ -46,3 +56,13 @@ IP bans are local to your server. Sentinel never shares them with other servers.
 ## Settings
 
 All options are in the `detection` section; see [configuration.md](configuration.md#detection). This section is read at startup, so restart the server after changing it.
+
+---
+
+<div align="center">
+
+<sub>← [Network filter](network-filter.md) · [Docs home](README.md) · [Commands](commands.md) →</sub>
+
+<sub>Need help? [Discord](https://discord.gg/getsentinel) · [getsentinel.xyz](https://getsentinel.xyz/)</sub>
+
+</div>

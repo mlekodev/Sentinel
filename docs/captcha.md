@@ -1,4 +1,14 @@
+<div align="center">
+
+<a href="README.md"><img src="../.github/assets/logo-128.png" alt="Sentinel" width="56"></a>
+
 # Captcha
+
+<sub>[Docs home](README.md) · [Configuration](configuration.md) · [Verification](verification.md) · [Captcha](captcha.md) · [Network filter](network-filter.md) · [In-game detection](detection.md) · [Commands](commands.md)</sub>
+
+</div>
+
+---
 
 After the limbo checks pass, the player sees a picture on a map in their hand and types the answer in chat. Spaces in the answer are ignored. With the default `captcha.mode: ALWAYS`, every join shows a captcha.
 
@@ -37,3 +47,13 @@ A model trained on captchas from one place should not work anywhere else, and no
 | `min-difficulty` | `1.0` | `1.0` always uses the hardest settings that a person can still read. |
 
 The captcha is shown in the server language (`default-language`). Bundled languages are Polish (`pl_PL`, the default) and English (`en_US`).
+
+---
+
+<div align="center">
+
+<sub>← [Verification](verification.md) · [Docs home](README.md) · [Network filter](network-filter.md) →</sub>
+
+<sub>Need help? [Discord](https://discord.gg/getsentinel) · [getsentinel.xyz](https://getsentinel.xyz/)</sub>
+
+</div>
