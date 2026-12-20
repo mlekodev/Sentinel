@@ -19,7 +19,9 @@ dependencies {
     compileOnly(libs.paper.api)
     compileOnly(libs.netty.transport) // Provided by the server (Paper 1.20.6 ships 4.1.97).
     compileOnly(stubs.output)
-    implementation(libs.packetevents.spigot)
+    // Installed by the operator as its own plugin: Paper 1.20.6-1.21.3 ships an Adventure version
+    // too old for an embedded PacketEvents, while the standalone jar brings what it needs.
+    compileOnly(libs.packetevents.spigot)
     implementation(libs.hikaricp)
     implementation(libs.bstats.bukkit)
     // SQLite ships with Paper; MySQL/MariaDB drivers are loaded by the operator.
@@ -31,16 +33,12 @@ tasks {
         archiveBaseName = "Sentinel"
         archiveClassifier = ""
         val base = "io.github.mlekodev.sentinel.libs"
-        relocate("com.github.retrooper.packetevents", "$base.packetevents.api")
-        relocate("io.github.retrooper.packetevents", "$base.packetevents.impl")
         relocate("org.spongepowered.configurate", "$base.configurate")
         relocate("org.yaml.snakeyaml", "$base.snakeyaml")
         relocate("com.zaxxer.hikari", "$base.hikari")
         relocate("org.bstats", "$base.bstats")
         relocate("io.leangen.geantyref", "$base.geantyref")
         relocate("net.kyori.option", "$base.option")
-        // packetevents-spigot ships its own standalone-plugin descriptor; Sentinel embeds the library.
-        exclude("plugin.yml")
         // Provided by Paper; bundling a second copy breaks class loading across plugin boundaries.
         dependencies {
             exclude(dependency("net.kyori:adventure-.*:.*"))
@@ -54,7 +52,12 @@ tasks {
     }
     assemble { dependsOn(shadowJar) }
     jar { archiveClassifier = "plain" }
-    runServer { minecraftVersion("1.20.6") }
+    runServer {
+        minecraftVersion("1.20.6")
+        downloadPlugins {
+            github("retrooper", "packetevents", "v${libs.versions.packetevents.get()}", "packetevents-spigot-${libs.versions.packetevents.get()}.jar")
+        }
+    }
     processResources {
         val props = mapOf("version" to project.version)
         inputs.properties(props)

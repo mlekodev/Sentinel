@@ -36,6 +36,12 @@ class ReconfigurationBubbleTest {
         final List<String> toClient = new ArrayList<>();
         final List<String> toServer = new ArrayList<>();
         final List<String> events = new ArrayList<>();
+        final List<String> discarded = new ArrayList<>();
+
+        @Override
+        public void discard(final String packet) {
+            this.discarded.add(packet);
+        }
 
         @Override
         public void toClient(final String packet) {
@@ -165,6 +171,32 @@ class ReconfigurationBubbleTest {
         }
         assertThat(this.bubble.phase()).isEqualTo(Phase.REJECTED);
         assertThat(this.port.events).contains("reject:server-queue-overflow");
+    }
+
+    @Test
+    void packetsTheBubbleDoesNotKeepAreDiscarded() {
+        assertThat(this.port.discarded).containsExactly("brand");
+        this.bubble.onClientPacket(ClientPacket.FINISH_ACK, "ack-1");
+        this.bubble.onServerPacket(ServerPacket.KEEP_ALIVE, "ka-1");
+        assertThat(this.port.discarded).containsExactly("brand", "ka-1");
+    }
+
+    @Test
+    void rejectingDiscardsEveryHeldPacket() {
+        this.bubble.onClientPacket(ClientPacket.FINISH_ACK, "ack-1");
+        this.bubble.onServerPacket(ServerPacket.OTHER, "queued");
+        this.bubble.complete(false, "timeout");
+        assertThat(this.port.discarded)
+                .containsExactlyInAnyOrder("brand", "known-packs", "registries", "queued", "finish");
+    }
+
+    @Test
+    void replayedPacketsAreNeverDiscarded() {
+        this.bubble.onClientPacket(ClientPacket.FINISH_ACK, "ack-1");
+        this.bubble.complete(true, "passed");
+        this.bubble.onClientPacket(ClientPacket.CONFIGURATION_ACK, "config-ack");
+        this.bubble.reject("disconnected");
+        assertThat(this.port.discarded).containsExactly("brand");
     }
 
     @Test

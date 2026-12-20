@@ -102,6 +102,9 @@ public final class SentinelConfig {
 
         @Comment("Days a verified player can rejoin without passing the limbo again.")
         public int rememberDays = 14;
+
+        @Comment("Seconds a connection may spend in the limbo before it counts as failed.")
+        public int timeoutSeconds = 15;
     }
 
     @ConfigSerializable

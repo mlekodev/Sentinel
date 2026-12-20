@@ -46,4 +46,10 @@ public interface BubblePort<P> {
 
     /** Closes the connection; the server never creates a player. */
     void reject(String reason);
+
+    /**
+     * Releases a packet the bubble will neither keep nor send, e.g. a reference-counted buffer.
+     * Every packet offered to the bubble ends up either sent with {@link #toClient} or discarded.
+     */
+    default void discard(final P packet) {}
 }

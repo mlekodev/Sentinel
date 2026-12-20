@@ -17,6 +17,8 @@
  */
 package io.github.mlekodev.sentinel.paper;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
@@ -30,6 +32,7 @@ import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
+import io.github.mlekodev.sentinel.paper.limbo.LimboListener;
 import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
@@ -62,6 +65,7 @@ public final class SentinelPlugin extends JavaPlugin {
     private SentinelImpl api;
     private PacketLimiterInjector limiter;
     private NetworkService network;
+    private PacketListenerCommon limboListener;
 
     @Override
     public void onEnable() {
@@ -88,6 +92,9 @@ public final class SentinelPlugin extends JavaPlugin {
         this.api.network(this.network);
         getServer().getPluginManager().registerEvents(new NetworkListener(this), this);
 
+        // PacketEvents is a separate plugin (see paper-plugin.yml); it is loaded and initialised by then.
+        this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this));
+
         getLifecycleManager()
                 .registerEventHandler(
                         LifecycleEvents.COMMANDS,
@@ -97,6 +104,9 @@ public final class SentinelPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.limboListener != null) {
+            PacketEvents.getAPI().getEventManager().unregisterListener(this.limboListener);
+        }
         if (this.network != null) {
             this.network.shutdown();
         }

@@ -33,6 +33,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Not thread-safe: one instance per connection, driven from its event loop.
  *
+ * <p>Ownership: every server packet offered to the bubble is eventually either sent to the client
+ * or passed to {@link BubblePort#discard}, also when the connection is rejected.
+ *
  * @param <P> the platform's packet type
  */
 public final class ReconfigurationBubble<P> {
@@ -112,7 +115,12 @@ public final class ReconfigurationBubble<P> {
                 if (kind == ServerPacket.REPLAYABLE) {
                     this.recorded.add(packet);
                 } else if (kind == ServerPacket.FINISH_CONFIGURATION) {
+                    if (this.finish != null) {
+                        this.port.discard(this.finish);
+                    }
                     this.finish = packet;
+                } else {
+                    this.port.discard(packet);
                 }
                 yield Decision.FORWARD;
             }
@@ -120,17 +128,26 @@ public final class ReconfigurationBubble<P> {
                 if (kind == ServerPacket.KEEP_ALIVE || kind == ServerPacket.PING) {
                     // The client cannot answer configuration packets while it is in play state.
                     this.port.toServer(this.port.replyTo(packet));
+                    this.port.discard(packet);
                 } else if (this.phase == Phase.REPLAYING) {
+                    this.port.discard(packet);
                     yield Decision.FORWARD;
                 } else if (this.queued.size() < MAX_QUEUED) {
                     this.queued.add(packet);
                 } else {
+                    this.port.discard(packet);
                     reject("server-queue-overflow");
                 }
                 yield Decision.DROP;
             }
-            case RELEASED -> Decision.FORWARD;
-            case REJECTED -> Decision.DROP;
+            case RELEASED -> {
+                this.port.discard(packet);
+                yield Decision.FORWARD;
+            }
+            case REJECTED -> {
+                this.port.discard(packet);
+                yield Decision.DROP;
+            }
         };
     }
 
@@ -199,15 +216,24 @@ public final class ReconfigurationBubble<P> {
             return;
         }
         this.phase = Phase.REJECTED;
+        this.recorded.forEach(this.port::discard);
+        this.queued.forEach(this.port::discard);
+        if (this.finish != null) {
+            this.port.discard(this.finish);
+        }
         this.recorded.clear();
         this.queued.clear();
+        this.finish = null;
         this.port.reject(reason);
     }
 
     private void replay() {
         this.recorded.forEach(this.port::toClient);
         this.queued.forEach(this.port::toClient);
-        this.queued.clear();
         this.port.toClient(Objects.requireNonNull(this.finish, "finish"));
+        // Sent packets belong to the transport now; never discard them again.
+        this.recorded.clear();
+        this.queued.clear();
+        this.finish = null;
     }
 }

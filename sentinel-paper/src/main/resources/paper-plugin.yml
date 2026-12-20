@@ -6,6 +6,13 @@ description: Modern antibot for Paper — virtual limbo, ML-resistant captcha, n
 authors: [mlekodev]
 website: https://github.com/mlekodev/Sentinel
 
+dependencies:
+  server:
+    packetevents:
+      load: BEFORE
+      required: true
+      join-classpath: true
+
 permissions:
   sentinel.command:
     description: Use /sentinel.

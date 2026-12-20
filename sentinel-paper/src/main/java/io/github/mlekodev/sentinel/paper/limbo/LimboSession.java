@@ -1,0 +1,400 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.paper.limbo;
+
+import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.protocol.ConnectionState;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
+import com.github.retrooper.packetevents.protocol.player.GameMode;
+import com.github.retrooper.packetevents.protocol.player.User;
+import com.github.retrooper.packetevents.protocol.world.Difficulty;
+import com.github.retrooper.packetevents.protocol.world.dimension.DimensionTypeRef;
+import com.github.retrooper.packetevents.resources.ResourceLocation;
+import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientKeepAlive;
+import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPong;
+import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerDisconnect;
+import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerKeepAlive;
+import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerPing;
+import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerRegistryData;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTeleportConfirm;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerConfigurationStart;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDisconnect;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerJoinGame;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook;
+import io.github.mlekodev.sentinel.api.event.PlayerVerifiedEvent;
+import io.github.mlekodev.sentinel.api.risk.RiskScore;
+import io.github.mlekodev.sentinel.common.limbo.BubblePort;
+import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble;
+import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.ClientPacket;
+import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.Decision;
+import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.Phase;
+import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.ServerPacket;
+import io.github.mlekodev.sentinel.paper.SentinelPlugin;
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
+import java.net.InetSocketAddress;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One connection's trip through the limbo. Everything runs on the connection's event loop.
+ *
+ * <p>PacketEvents switches its own codec states on the configuration hand-off before Sentinel's
+ * listener runs and ignores cancellation. Two consequences are handled here: its encoder is put
+ * back to {@code CONFIGURATION} while the server is held in configuration, and every packet
+ * Sentinel writes is sent silently so it never triggers those switches.
+ */
+final class LimboSession implements BubblePort<LimboPacket> {
+
+    private static final ResourceLocation OVERWORLD = ResourceLocation.minecraft("overworld");
+    private static final ResourceLocation DIMENSION_TYPE = ResourceLocation.minecraft("dimension_type");
+
+    private final SentinelPlugin plugin;
+    private final User user;
+    private final Channel channel;
+    private final Duration timeout;
+    private final ReconfigurationBubble<LimboPacket> bubble = new ReconfigurationBubble<>(this);
+
+    private boolean done;
+    private boolean inPlay;
+    private boolean closing;
+    private int expectedTeleport;
+    /** Position of {@code minecraft:overworld} in the dimension registry the server sent; -1 until seen. */
+    private int overworldId = -1;
+
+    private long startedNanos;
+    private @Nullable ScheduledFuture<?> deadline;
+
+    LimboSession(final SentinelPlugin plugin, final User user, final Duration timeout, final boolean bypass) {
+        this.plugin = plugin;
+        this.user = user;
+        this.channel = (Channel) user.getChannel();
+        this.timeout = timeout;
+        this.done = bypass;
+    }
+
+    boolean done() {
+        return this.done;
+    }
+
+    void onServerPacket(final PacketType.Configuration.Server type, final PacketSendEvent event) {
+        final ServerPacket kind = classify(type);
+        if (type == PacketType.Configuration.Server.REGISTRY_DATA) {
+            recordDimensions(event);
+        }
+        if (kind == ServerPacket.FINISH_CONFIGURATION) {
+            // PacketEvents already moved its encoder to PLAY, but the server stays in configuration
+            // until it sees the acknowledgement we are about to hold back.
+            this.user.setEncoderState(ConnectionState.CONFIGURATION);
+        }
+        final Phase phase = this.bubble.phase();
+        final LimboPacket packet = switch (kind) {
+            case KEEP_ALIVE -> new LimboPacket.KeepAlive(new WrapperConfigServerKeepAlive(event).getId());
+            case PING -> new LimboPacket.Ping(new WrapperConfigServerPing(event).getId());
+            case REPLAYABLE, FINISH_CONFIGURATION -> copy(event);
+            case OTHER -> phase == Phase.IN_LIMBO || phase == Phase.RETURNING ? copy(event) : LimboPacket.Marker.NONE;
+        };
+        if (this.bubble.onServerPacket(kind, packet) == Decision.DROP) {
+            event.setCancelled(true);
+        }
+    }
+
+    void onClientPacket(final PacketReceiveEvent event) {
+        final Phase before = this.bubble.phase();
+        final Decision decision = this.bubble.onClientPacket(classify(event.getPacketType()), LimboPacket.Marker.NONE);
+        switch (decision) {
+            case DROP -> event.setCancelled(true);
+            case LIMBO -> {
+                event.setCancelled(true);
+                handleLimboPacket(event);
+            }
+            case FORWARD -> {
+                if (before != Phase.RELEASED && this.bubble.phase() == Phase.RELEASED) {
+                    released();
+                }
+            }
+        }
+    }
+
+    /** The channel closed; release everything without treating it as a detection. */
+    void onClose() {
+        this.closing = true;
+        if (!this.done) {
+            this.bubble.reject("disconnected");
+        }
+    }
+
+    // ---- checks -------------------------------------------------------------------------------
+
+    private void handleLimboPacket(final PacketReceiveEvent event) {
+        if (event.getPacketType() != PacketType.Play.Client.TELEPORT_CONFIRM || this.bubble.phase() != Phase.IN_LIMBO) {
+            return;
+        }
+        final int id = new WrapperPlayClientTeleportConfirm(event).getTeleportId();
+        final boolean passed = id == this.expectedTeleport;
+        this.bubble.complete(passed, passed ? "passed" : "wrong-teleport-id");
+    }
+
+    private void expire() {
+        if (this.done) {
+            return;
+        }
+        if (this.bubble.phase() == Phase.IN_LIMBO) {
+            this.bubble.complete(false, "timeout");
+        } else {
+            this.bubble.reject("timeout");
+        }
+    }
+
+    private void released() {
+        cancelDeadline();
+        this.done = true;
+        // The real join starts now; let PacketEvents read the server's play traffic again.
+        this.user.setEncoderState(ConnectionState.PLAY);
+
+        final UUID uniqueId = this.user.getUUID();
+        final long millis =
+                Duration.ofNanos(System.nanoTime() - this.startedNanos).toMillis();
+        this.plugin.statistics().recordVerified();
+        if (uniqueId != null) {
+            this.plugin
+                    .verified()
+                    .markVerified(uniqueId, Duration.ofDays(this.plugin.sentinelConfig().limbo.rememberDays));
+        }
+        this.plugin.getSLF4JLogger().info("Limbo: {} passed in {} ms", name(), millis);
+        if (uniqueId != null && this.channel.remoteAddress() instanceof final InetSocketAddress remote) {
+            Bukkit.getPluginManager()
+                    .callEvent(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), RiskScore.NONE));
+        }
+    }
+
+    // ---- BubblePort ---------------------------------------------------------------------------
+
+    @Override
+    public void toClient(final LimboPacket packet) {
+        switch (packet) {
+            case LimboPacket.Raw raw -> this.user.sendPacketSilently(raw.buffer());
+            case LimboPacket.Wrapped wrapped -> this.user.sendPacketSilently(wrapped.wrapper());
+            default -> throw new IllegalArgumentException("cannot send " + packet);
+        }
+    }
+
+    @Override
+    public void toServer(final LimboPacket packet) {
+        if (!(packet instanceof final LimboPacket.Wrapped wrapped)) {
+            throw new IllegalArgumentException("cannot deliver " + packet);
+        }
+        this.user.receivePacketSilently(wrapped.wrapper());
+    }
+
+    @Override
+    public LimboPacket replyTo(final LimboPacket serverPacket) {
+        return switch (serverPacket) {
+            case LimboPacket.KeepAlive keepAlive ->
+                new LimboPacket.Wrapped(new WrapperConfigClientKeepAlive(keepAlive.id()));
+            case LimboPacket.Ping ping -> new LimboPacket.Wrapped(new WrapperConfigClientPong(ping.id()));
+            default -> throw new IllegalArgumentException("no reply for " + serverPacket);
+        };
+    }
+
+    @Override
+    public LimboPacket startConfiguration() {
+        return new LimboPacket.Wrapped(new WrapperPlayServerConfigurationStart());
+    }
+
+    @Override
+    public void enterLimbo() {
+        if (this.overworldId < 0) {
+            throw new IllegalStateException("server sent no minecraft:dimension_type registry");
+        }
+        this.inPlay = true;
+        this.startedNanos = System.nanoTime();
+        this.plugin.statistics().inLimbo().incrementAndGet();
+
+        final ThreadLocalRandom random = ThreadLocalRandom.current();
+        this.expectedTeleport = random.nextInt(1, Integer.MAX_VALUE);
+        this.user.sendPacketSilently(joinGame(random.nextInt(1, Integer.MAX_VALUE), this.overworldId));
+        this.user.sendPacketSilently(new WrapperPlayServerPlayerPositionAndLook(
+                0.5, 100.0, 0.5, random.nextFloat(-180f, 180f), 0f, (byte) 0, this.expectedTeleport, false));
+
+        this.deadline = this.channel.eventLoop().schedule(this::expire, this.timeout.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    @Override
+    public void leaveLimbo() {
+        exitPlay();
+    }
+
+    @Override
+    public void reject(final String reason) {
+        cancelDeadline();
+        final boolean wasInPlay = this.inPlay;
+        exitPlay();
+        this.done = true;
+        if (this.closing) {
+            return;
+        }
+        this.plugin.statistics().recordBlocked();
+        this.plugin.getSLF4JLogger().info("Limbo: {} rejected ({})", name(), reason);
+
+        final Component message =
+                this.plugin.messages().render(this.plugin.messages().defaultLocale(), "disconnect.failed");
+        if (wasInPlay) {
+            this.user.sendPacketSilently(new WrapperPlayServerDisconnect(message));
+        } else {
+            this.user.sendPacketSilently(new WrapperConfigServerDisconnect(message));
+        }
+        this.channel.close();
+    }
+
+    @Override
+    public void discard(final LimboPacket packet) {
+        if (packet instanceof final LimboPacket.Raw raw) {
+            raw.buffer().release();
+        }
+    }
+
+    // ---- helpers ------------------------------------------------------------------------------
+
+    /** An internal error must end in a clean rejection, never in letting the connection through. */
+    void fail(final RuntimeException error) {
+        this.plugin.getSLF4JLogger().warn("Limbo: internal error for {}, closing the connection", name(), error);
+        try {
+            this.bubble.reject("internal-error");
+        } finally {
+            this.channel.close();
+        }
+    }
+
+    private void recordDimensions(final PacketSendEvent event) {
+        final WrapperConfigServerRegistryData data = new WrapperConfigServerRegistryData(event);
+        if (data.getRegistryKey() == null
+                || !DIMENSION_TYPE.toString().equals(data.getRegistryKey().toString())) {
+            return;
+        }
+        final List<WrapperConfigServerRegistryData.RegistryElement> elements = data.getElements();
+        if (elements == null) {
+            return;
+        }
+        for (int i = 0; i < elements.size(); i++) {
+            if (OVERWORLD.toString().equals(elements.get(i).getId().toString())) {
+                this.overworldId = i;
+                return;
+            }
+        }
+    }
+
+    private void exitPlay() {
+        if (this.inPlay) {
+            this.inPlay = false;
+            this.plugin.statistics().inLimbo().decrementAndGet();
+        }
+    }
+
+    private void cancelDeadline() {
+        if (this.deadline != null) {
+            this.deadline.cancel(false);
+            this.deadline = null;
+        }
+    }
+
+    private String name() {
+        final String name = this.user.getProfile().getName();
+        return name != null ? name : String.valueOf(this.channel.remoteAddress());
+    }
+
+    /** Copies the whole encoded packet; outbound buffers start at index 0 with the packet id. */
+    private static LimboPacket copy(final PacketSendEvent event) {
+        final ByteBuf buffer = (ByteBuf) event.getByteBuf();
+        return new LimboPacket.Raw(buffer.copy(0, buffer.writerIndex()));
+    }
+
+    private static WrapperPlayServerJoinGame joinGame(final int entityId, final int dimensionId) {
+        return new WrapperPlayServerJoinGame(
+                entityId,
+                false,
+                GameMode.ADVENTURE,
+                GameMode.ADVENTURE,
+                List.of(OVERWORLD.toString()),
+                null,
+                // Since 1.20.5 the dimension is sent as its index in the registry from configuration.
+                new DimensionTypeRef.IdRef(dimensionId),
+                Difficulty.PEACEFUL,
+                OVERWORLD.toString(),
+                0L,
+                1,
+                2,
+                2,
+                false,
+                true,
+                false,
+                false,
+                true,
+                null,
+                0,
+                63,
+                false);
+    }
+
+    private static ServerPacket classify(final PacketType.Configuration.Server type) {
+        if (type == PacketType.Configuration.Server.REGISTRY_DATA
+                || type == PacketType.Configuration.Server.UPDATE_TAGS
+                || type == PacketType.Configuration.Server.UPDATE_ENABLED_FEATURES
+                || type == PacketType.Configuration.Server.SELECT_KNOWN_PACKS) {
+            return ServerPacket.REPLAYABLE;
+        }
+        if (type == PacketType.Configuration.Server.KEEP_ALIVE) {
+            return ServerPacket.KEEP_ALIVE;
+        }
+        if (type == PacketType.Configuration.Server.PING) {
+            return ServerPacket.PING;
+        }
+        if (type == PacketType.Configuration.Server.CONFIGURATION_END) {
+            return ServerPacket.FINISH_CONFIGURATION;
+        }
+        return ServerPacket.OTHER;
+    }
+
+    private static ClientPacket classify(final PacketTypeCommon type) {
+        if (type == PacketType.Configuration.Client.CONFIGURATION_END_ACK) {
+            return ClientPacket.FINISH_ACK;
+        }
+        if (type == PacketType.Configuration.Client.SELECT_KNOWN_PACKS) {
+            return ClientPacket.KNOWN_PACKS;
+        }
+        if (type == PacketType.Configuration.Client.KEEP_ALIVE || type == PacketType.Configuration.Client.PONG) {
+            return ClientPacket.KEEP_ALIVE_OR_PONG;
+        }
+        if (type == PacketType.Play.Client.CONFIGURATION_ACK) {
+            return ClientPacket.CONFIGURATION_ACK;
+        }
+        if (type instanceof PacketType.Play.Client) {
+            return ClientPacket.PLAY;
+        }
+        return ClientPacket.OTHER;
+    }
+}
