@@ -27,12 +27,14 @@ import io.github.mlekodev.sentinel.common.i18n.LanguageLoader;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
 import io.github.mlekodev.sentinel.common.limiter.Throttle;
 import io.github.mlekodev.sentinel.common.network.AsnClassifier;
+import io.github.mlekodev.sentinel.common.registry.Registries;
 import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
 import io.github.mlekodev.sentinel.paper.limbo.LimboListener;
+import io.github.mlekodev.sentinel.paper.limbo.check.TeleportEchoCheck;
 import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
@@ -78,6 +80,7 @@ public final class SentinelPlugin extends JavaPlugin {
 
         this.api = new SentinelImpl(this.attack, this.verified);
         SentinelProvider.register(this.api);
+        this.api.checks().register(new TeleportEchoCheck());
 
         this.limiter = new PacketLimiterInjector(
                 () -> this.config.packetLimiter, this.throttle, this.statistics, getSLF4JLogger());
@@ -178,6 +181,11 @@ public final class SentinelPlugin extends JavaPlugin {
 
     public VerifiedStore verified() {
         return this.verified;
+    }
+
+    /** Limbo checks, built-in and registered by other plugins. */
+    public Registries.Checks checks() {
+        return this.api.checks();
     }
 
     public NetworkService network() {

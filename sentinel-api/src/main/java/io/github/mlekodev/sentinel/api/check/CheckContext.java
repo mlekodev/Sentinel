@@ -35,4 +35,12 @@ public interface CheckContext {
 
     /** Per-connection random source; checks must use it so runs are reproducible in tests. */
     RandomGenerator random();
+
+    /**
+     * Sends a packet to the client, bypassing the server.
+     *
+     * @param packet a platform packet; on Paper, a PacketEvents {@code PacketWrapper}
+     * @throws IllegalArgumentException if the platform cannot send this kind of object
+     */
+    void send(Object packet);
 }

@@ -38,9 +38,12 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCo
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerJoinGame;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook;
+import io.github.mlekodev.sentinel.api.check.Check;
 import io.github.mlekodev.sentinel.api.event.PlayerVerifiedEvent;
 import io.github.mlekodev.sentinel.api.risk.RiskScore;
+import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.limbo.BubblePort;
+import io.github.mlekodev.sentinel.common.limbo.CheckRunner;
 import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble;
 import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.ClientPacket;
 import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.Decision;
@@ -52,9 +55,9 @@ import io.netty.channel.Channel;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.List;
+import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -82,12 +85,17 @@ final class LimboSession implements BubblePort<LimboPacket> {
     private boolean done;
     private boolean inPlay;
     private boolean closing;
-    private int expectedTeleport;
     /** Position of {@code minecraft:overworld} in the dimension registry the server sent; -1 until seen. */
     private int overworldId = -1;
+    /** The spawn teleport takes the client out of the loading screen; its confirmation is expected first. */
+    private int spawnTeleportId;
 
+    private boolean spawnConfirmed;
     private long startedNanos;
+    private RiskScore risk = RiskScore.NONE;
+    private @Nullable CheckRunner checks;
     private @Nullable ScheduledFuture<?> deadline;
+    private @Nullable ScheduledFuture<?> ticker;
 
     LimboSession(final SentinelPlugin plugin, final User user, final Duration timeout, final boolean bypass) {
         this.plugin = plugin;
@@ -102,10 +110,10 @@ final class LimboSession implements BubblePort<LimboPacket> {
     }
 
     void onServerPacket(final PacketType.Configuration.Server type, final PacketSendEvent event) {
-        final ServerPacket kind = classify(type);
         if (type == PacketType.Configuration.Server.REGISTRY_DATA) {
             recordDimensions(event);
         }
+        final ServerPacket kind = classify(type);
         if (kind == ServerPacket.FINISH_CONFIGURATION) {
             // PacketEvents already moved its encoder to PLAY, but the server stays in configuration
             // until it sees the acknowledgement we are about to hold back.
@@ -148,15 +156,58 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
     }
 
+    /** An internal error must end in a clean rejection, never in letting the connection through. */
+    void fail(final RuntimeException error) {
+        this.plugin.getSLF4JLogger().warn("Limbo: internal error for {}, closing the connection", name(), error);
+        try {
+            this.bubble.reject("internal-error");
+        } finally {
+            this.channel.close();
+        }
+    }
+
     // ---- checks -------------------------------------------------------------------------------
 
     private void handleLimboPacket(final PacketReceiveEvent event) {
-        if (event.getPacketType() != PacketType.Play.Client.TELEPORT_CONFIRM || this.bubble.phase() != Phase.IN_LIMBO) {
+        final CheckRunner runner = this.checks;
+        if (runner == null || this.bubble.phase() != Phase.IN_LIMBO) {
             return;
         }
-        final int id = new WrapperPlayClientTeleportConfirm(event).getTeleportId();
-        final boolean passed = id == this.expectedTeleport;
-        this.bubble.complete(passed, passed ? "passed" : "wrong-teleport-id");
+        if (!this.spawnConfirmed && event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM) {
+            if (new WrapperPlayClientTeleportConfirm(event).getTeleportId() == this.spawnTeleportId) {
+                this.spawnConfirmed = true;
+                settle();
+                return;
+            }
+        }
+        runner.handle(event);
+        settle();
+    }
+
+    private void tick() {
+        try {
+            final CheckRunner runner = this.checks;
+            if (runner == null || this.bubble.phase() != Phase.IN_LIMBO) {
+                return;
+            }
+            runner.tick();
+            settle();
+        } catch (final RuntimeException error) {
+            fail(error);
+        }
+    }
+
+    /** Completes the limbo once every check finished and the client has left the loading screen. */
+    private void settle() {
+        final CheckRunner runner = this.checks;
+        if (runner == null || !runner.finished() || !this.spawnConfirmed || this.bubble.phase() != Phase.IN_LIMBO) {
+            return;
+        }
+        stopTicking();
+        final CheckRunner.Outcome outcome = runner.outcome();
+        this.risk = outcome.risk();
+        final boolean passed = !outcome.risk().atLeast(this.plugin.sentinelConfig().limbo.rejectThreshold);
+        this.bubble.complete(passed, outcome.reason());
     }
 
     private void expire() {
@@ -164,6 +215,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
             return;
         }
         if (this.bubble.phase() == Phase.IN_LIMBO) {
+            stopTicking();
             this.bubble.complete(false, "timeout");
         } else {
             this.bubble.reject("timeout");
@@ -171,7 +223,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
     }
 
     private void released() {
-        cancelDeadline();
+        cancelTimers();
         this.done = true;
         // The real join starts now; let PacketEvents read the server's play traffic again.
         this.user.setEncoderState(ConnectionState.PLAY);
@@ -185,10 +237,10 @@ final class LimboSession implements BubblePort<LimboPacket> {
                     .verified()
                     .markVerified(uniqueId, Duration.ofDays(this.plugin.sentinelConfig().limbo.rememberDays));
         }
-        this.plugin.getSLF4JLogger().info("Limbo: {} passed in {} ms", name(), millis);
+        this.plugin.getSLF4JLogger().info("Limbo: {} passed in {} ms (risk {})", name(), millis, this.risk.value());
         if (uniqueId != null && this.channel.remoteAddress() instanceof final InetSocketAddress remote) {
             Bukkit.getPluginManager()
-                    .callEvent(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), RiskScore.NONE));
+                    .callEvent(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), this.risk));
         }
     }
 
@@ -235,13 +287,25 @@ final class LimboSession implements BubblePort<LimboPacket> {
         this.startedNanos = System.nanoTime();
         this.plugin.statistics().inLimbo().incrementAndGet();
 
-        final ThreadLocalRandom random = ThreadLocalRandom.current();
-        this.expectedTeleport = random.nextInt(1, Integer.MAX_VALUE);
+        final SplittableRandom random = new SplittableRandom();
+        this.spawnTeleportId = random.nextInt(1, Integer.MAX_VALUE);
         this.user.sendPacketSilently(joinGame(random.nextInt(1, Integer.MAX_VALUE), this.overworldId));
         this.user.sendPacketSilently(new WrapperPlayServerPlayerPositionAndLook(
-                0.5, 100.0, 0.5, random.nextFloat(-180f, 180f), 0f, (byte) 0, this.expectedTeleport, false));
+                0.5, 100.0, 0.5, random.nextFloat(-180f, 180f), 0f, (byte) 0, this.spawnTeleportId, false));
+
+        final SentinelConfig.Limbo config = this.plugin.sentinelConfig().limbo;
+        final List<Check> available = this.plugin.checks().all().stream()
+                .filter(check -> !config.disabledChecks.contains(check.id()))
+                .toList();
+        this.checks = new CheckRunner(
+                available, config.checksPerConnection, new LimboContext(this.user, this.channel, random));
+        this.checks.start();
 
         this.deadline = this.channel.eventLoop().schedule(this::expire, this.timeout.toMillis(), TimeUnit.MILLISECONDS);
+        this.ticker = this.channel
+                .eventLoop()
+                .scheduleAtFixedRate(
+                        this::tick, CheckRunner.TICK_MILLIS, CheckRunner.TICK_MILLIS, TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -251,7 +315,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     @Override
     public void reject(final String reason) {
-        cancelDeadline();
+        cancelTimers();
         final boolean wasInPlay = this.inPlay;
         exitPlay();
         this.done = true;
@@ -280,16 +344,6 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     // ---- helpers ------------------------------------------------------------------------------
 
-    /** An internal error must end in a clean rejection, never in letting the connection through. */
-    void fail(final RuntimeException error) {
-        this.plugin.getSLF4JLogger().warn("Limbo: internal error for {}, closing the connection", name(), error);
-        try {
-            this.bubble.reject("internal-error");
-        } finally {
-            this.channel.close();
-        }
-    }
-
     private void recordDimensions(final PacketSendEvent event) {
         final WrapperConfigServerRegistryData data = new WrapperConfigServerRegistryData(event);
         if (data.getRegistryKey() == null
@@ -315,7 +369,15 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
     }
 
-    private void cancelDeadline() {
+    private void stopTicking() {
+        if (this.ticker != null) {
+            this.ticker.cancel(false);
+            this.ticker = null;
+        }
+    }
+
+    private void cancelTimers() {
+        stopTicking();
         if (this.deadline != null) {
             this.deadline.cancel(false);
             this.deadline = null;
