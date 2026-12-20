@@ -36,6 +36,7 @@ disconnect:
     - "<text>Wykryto zautomatyzowane zachowanie.</text>"
 
 command:
+  unknown-player: "<prefix><primary>Nieznany gracz <player>.</primary>"
   no-permission: "<prefix><primary>Nie masz do tego uprawnień.</primary>"
   reloaded: "<prefix><text>Konfiguracja przeładowana w <primary><ms> ms</primary>.</text>"
   attack:

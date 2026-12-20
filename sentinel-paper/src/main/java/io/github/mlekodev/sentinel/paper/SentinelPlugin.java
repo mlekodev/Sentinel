@@ -1,0 +1,148 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.paper;
+
+import io.github.mlekodev.sentinel.api.SentinelProvider;
+import io.github.mlekodev.sentinel.common.config.ConfigLoader;
+import io.github.mlekodev.sentinel.common.config.SentinelConfig;
+import io.github.mlekodev.sentinel.common.i18n.Language;
+import io.github.mlekodev.sentinel.common.i18n.LanguageLoader;
+import io.github.mlekodev.sentinel.common.i18n.Translator;
+import io.github.mlekodev.sentinel.common.state.AttackState;
+import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
+import io.github.mlekodev.sentinel.common.state.VerifiedStore;
+import io.github.mlekodev.sentinel.common.stats.Statistics;
+import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
+import io.github.mlekodev.sentinel.paper.message.Messages;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** Plugin entry point: wires configuration, translations, state and commands. */
+public final class SentinelPlugin extends JavaPlugin {
+
+    /** Languages shipped inside the jar and copied to {@code plugins/Sentinel/lang} on first start. */
+    private static final List<String> BUNDLED_LANGUAGES = List.of("en_US", "pl_PL");
+
+    private final AttackState attack = new AttackState();
+    private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
+    private final Statistics statistics = Statistics.system();
+
+    private volatile SentinelConfig config = new SentinelConfig();
+    private Messages messages;
+    private SentinelImpl api;
+
+    @Override
+    public void onEnable() {
+        try {
+            this.config = ConfigLoader.load(dataPath().resolve("config.yml"));
+            this.messages = new Messages(loadTranslator(), this.config.defaultLanguage);
+        } catch (final IOException exception) {
+            throw new IllegalStateException("Could not load Sentinel configuration", exception);
+        }
+
+        this.api = new SentinelImpl(this.attack, this.verified);
+        SentinelProvider.register(this.api);
+
+        getLifecycleManager()
+                .registerEventHandler(
+                        LifecycleEvents.COMMANDS,
+                        event -> event.registrar()
+                                .register(SentinelCommand.create(this), "Sentinel antibot", List.of("antibot")));
+    }
+
+    @Override
+    public void onDisable() {
+        if (this.api != null) {
+            SentinelProvider.unregister(this.api);
+        }
+    }
+
+    /** Reloads {@code config.yml} and all languages. */
+    public void reload() throws IOException {
+        final SentinelConfig newConfig = ConfigLoader.load(dataPath().resolve("config.yml"));
+        this.messages.update(loadTranslator(), newConfig.defaultLanguage);
+        this.config = newConfig;
+    }
+
+    private Translator loadTranslator() throws IOException {
+        final Path directory = dataPath().resolve("lang");
+        Files.createDirectories(directory);
+        for (final String tag : BUNDLED_LANGUAGES) {
+            final Path target = directory.resolve(tag + ".yml");
+            if (Files.notExists(target)) {
+                try (InputStream in = getResource("lang/" + tag + ".yml")) {
+                    if (in != null) {
+                        Files.copy(in, target);
+                    }
+                }
+            }
+        }
+
+        final Map<String, Language> languages = new HashMap<>();
+        try (Stream<Path> files = Files.list(directory)) {
+            for (final Path file :
+                    files.filter(path -> path.toString().endsWith(".yml")).toList()) {
+                final String tag = file.getFileName().toString().replace(".yml", "");
+                try (InputStream in = Files.newInputStream(file)) {
+                    languages.put(tag, LanguageLoader.load(tag, in));
+                }
+            }
+        }
+        // Always keep the bundled reference language, even if the operator deleted its file.
+        if (!languages.containsKey(Translator.FALLBACK)) {
+            try (InputStream in = getResource("lang/" + Translator.FALLBACK + ".yml")) {
+                languages.put(Translator.FALLBACK, LanguageLoader.load(Translator.FALLBACK, in));
+            }
+        }
+        return new Translator(languages);
+    }
+
+    /** {@code getDataPath()} only exists on newer Paper; this works on 1.20.6+. */
+    private Path dataPath() {
+        return getDataFolder().toPath();
+    }
+
+    public SentinelConfig sentinelConfig() {
+        return this.config;
+    }
+
+    public Messages messages() {
+        return this.messages;
+    }
+
+    public AttackState attack() {
+        return this.attack;
+    }
+
+    public VerifiedStore verified() {
+        return this.verified;
+    }
+
+    public Statistics statistics() {
+        return this.statistics;
+    }
+}

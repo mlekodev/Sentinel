@@ -6,5 +6,6 @@ description = "Platform-independent Sentinel core: scoring, network intelligence
 
 dependencies {
     api(project(":sentinel-api"))
-    implementation(libs.configurate.yaml)
+    // Exposed: SentinelConfig carries Configurate annotations consumers compile against.
+    api(libs.configurate.yaml)
 }

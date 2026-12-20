@@ -37,6 +37,7 @@ disconnect:
     - "<text>Automated behaviour detected.</text>"
 
 command:
+  unknown-player: "<prefix><primary>Unknown player <player>.</primary>"
   no-permission: "<prefix><primary>You don't have permission to do that.</primary>"
   reloaded: "<prefix><text>Configuration reloaded in <primary><ms> ms</primary>.</text>"
   attack:
