@@ -39,6 +39,8 @@ tasks {
         relocate("org.bstats", "$base.bstats")
         relocate("io.leangen.geantyref", "$base.geantyref")
         relocate("net.kyori.option", "$base.option")
+        // packetevents-spigot ships its own standalone-plugin descriptor; Sentinel embeds the library.
+        exclude("plugin.yml")
         // Provided by Paper; bundling a second copy breaks class loading across plugin boundaries.
         dependencies {
             exclude(dependency("net.kyori:adventure-.*:.*"))
