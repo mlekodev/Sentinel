@@ -20,11 +20,17 @@ package io.github.mlekodev.sentinel.paper.limbo;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.protocol.ConnectionState;
+import com.github.retrooper.packetevents.protocol.nbt.NBTCompound;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.packettype.PacketTypeCommon;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.protocol.world.Difficulty;
+import com.github.retrooper.packetevents.protocol.world.chunk.BaseChunk;
+import com.github.retrooper.packetevents.protocol.world.chunk.Column;
+import com.github.retrooper.packetevents.protocol.world.chunk.LightData;
+import com.github.retrooper.packetevents.protocol.world.chunk.TileEntity;
+import com.github.retrooper.packetevents.protocol.world.chunk.impl.v_1_18.Chunk_v1_18;
 import com.github.retrooper.packetevents.protocol.world.dimension.DimensionTypeRef;
 import com.github.retrooper.packetevents.resources.ResourceLocation;
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientKeepAlive;
@@ -37,9 +43,12 @@ import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperCon
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerPing;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerRegistryData;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTeleportConfirm;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChangeGameState;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChunkData;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerConfigurationStart;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerJoinGame;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerAbilities;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
 import io.github.mlekodev.sentinel.api.check.Check;
@@ -61,6 +70,7 @@ import io.netty.channel.Channel;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.UUID;
@@ -83,6 +93,9 @@ final class LimboSession implements BubblePort<LimboPacket> {
     private static final ResourceLocation OVERWORLD = ResourceLocation.minecraft("overworld");
     private static final ResourceLocation DIMENSION_TYPE = ResourceLocation.minecraft("dimension_type");
 
+    /** Sections in a vanilla overworld column (y -64 to 319). */
+    private static final int OVERWORLD_SECTIONS = 24;
+
     private final SentinelPlugin plugin;
     private final User user;
     private final Channel channel;
@@ -104,6 +117,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
     private @Nullable CheckRunner checks;
     private @Nullable ScheduledFuture<?> deadline;
     private @Nullable ScheduledFuture<?> ticker;
+    private @Nullable ScheduledFuture<?> serverGuard;
     private @Nullable CaptchaStage captcha;
     private @Nullable String locale;
 
@@ -392,6 +406,18 @@ final class LimboSession implements BubblePort<LimboPacket> {
         this.user.sendPacketSilently(joinGame(random.nextInt(1, Integer.MAX_VALUE), this.overworldId));
         this.user.sendPacketSilently(new WrapperPlayServerPlayerPositionAndLook(
                 0.5, 100.0, 0.5, random.nextFloat(-180f, 180f), 0f, (byte) 0, this.spawnTeleportId, false));
+        sendTerrain();
+
+        // The server stops its keep-alives once FinishConfiguration is sent and drops the connection 15 s later;
+        // keep pushing that deadline back while the player is in the limbo.
+        ServerTimeoutGuard.refresh(this.channel, this.plugin.getSLF4JLogger());
+        this.serverGuard = this.channel
+                .eventLoop()
+                .scheduleAtFixedRate(
+                        () -> ServerTimeoutGuard.refresh(this.channel, this.plugin.getSLF4JLogger()),
+                        ServerTimeoutGuard.REFRESH_MILLIS,
+                        ServerTimeoutGuard.REFRESH_MILLIS,
+                        TimeUnit.MILLISECONDS);
 
         final SentinelConfig.Limbo config = this.plugin.sentinelConfig().limbo;
         final List<Check> available = this.plugin.checks().all().stream()
@@ -489,6 +515,24 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
     }
 
+    /**
+     * Lets a vanilla client leave the "Loading terrain" screen: it waits for the START_LOADING_CHUNKS game event
+     * and then for the chunk under the player. The player may fly so it never falls into the empty world.
+     */
+    private void sendTerrain() {
+        this.user.sendPacketSilently(new WrapperPlayServerPlayerAbilities(true, true, true, false, 0.05f, 0.1f));
+        this.user.sendPacketSilently(
+                new WrapperPlayServerChangeGameState(WrapperPlayServerChangeGameState.Reason.START_LOADING_CHUNKS, 0f));
+        final BaseChunk[] sections = new BaseChunk[OVERWORLD_SECTIONS];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = new Chunk_v1_18(this.user.getClientVersion());
+        }
+        final Column column = new Column(0, 0, true, sections, new TileEntity[0], new NBTCompound());
+        final LightData light = new LightData(
+                true, new BitSet(), new BitSet(), new BitSet(), new BitSet(), 0, 0, new byte[0][], new byte[0][]);
+        this.user.sendPacketSilently(new WrapperPlayServerChunkData(column, light));
+    }
+
     private void exitPlay() {
         if (this.inPlay) {
             this.inPlay = false;
@@ -505,6 +549,10 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     private void cancelTimers() {
         stopTicking();
+        if (this.serverGuard != null) {
+            this.serverGuard.cancel(false);
+            this.serverGuard = null;
+        }
         stopCaptcha();
         if (this.deadline != null) {
             this.deadline.cancel(false);
