@@ -103,8 +103,9 @@ public final class SentinelConfig {
         @Comment("Combined risk at or above which the connection is rejected (0.0 - 1.0).")
         public double rejectThreshold = 0.8;
 
-        @Comment("Days a verified player can rejoin without passing the limbo again.")
-        public int rememberDays = 14;
+        @Comment("Days a verified player can rejoin without passing the limbo and captcha again.\n"
+                + "0 means every join is verified, which is the safest setting.")
+        public int rememberDays = 0;
 
         @Comment("Seconds a connection may spend in the limbo before it counts as failed.")
         public int timeoutSeconds = 15;
