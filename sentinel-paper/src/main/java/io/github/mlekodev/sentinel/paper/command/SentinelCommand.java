@@ -121,9 +121,8 @@ public final class SentinelCommand {
                     .send(sender(context), "command.unknown-player", Placeholder.unparsed("player", name));
             return 0;
         }
-        this.plugin
-                .verified()
-                .markVerified(target.getUniqueId(), Duration.ofDays(this.plugin.sentinelConfig().limbo.rememberDays));
+        // One join without the limbo and captcha; later joins are verified again as usual.
+        this.plugin.verified().grantPass(target.getUniqueId());
         this.plugin.messages().send(sender(context), "command.verify", Placeholder.unparsed("player", name));
         return Command.SINGLE_SUCCESS;
     }

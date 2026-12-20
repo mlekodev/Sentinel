@@ -82,7 +82,7 @@ command:
   attack:
     enabled: "<prefix><text>Attack mode <primary>enabled</primary>.</text>"
     disabled: "<prefix><text>Attack mode <success>disabled</success>.</text>"
-  verify: "<prefix><text>Marked <primary><player></primary> as verified.</text>"
+  verify: "<prefix><text><primary><player></primary> can skip the check on their next join.</text>"
   lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
   status:
     - "<prefix><text>Status</text>"

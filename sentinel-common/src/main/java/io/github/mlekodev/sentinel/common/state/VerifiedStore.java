@@ -28,4 +28,10 @@ public interface VerifiedStore {
     void markVerified(UUID uniqueId, Duration validFor);
 
     void revoke(UUID uniqueId);
+
+    /** Lets a player skip verification on their next join only, for example after staff checked them. */
+    void grantPass(UUID uniqueId);
+
+    /** Uses up a pass granted with {@link #grantPass}; returns whether there was one. */
+    boolean consumePass(UUID uniqueId);
 }

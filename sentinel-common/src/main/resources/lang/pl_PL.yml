@@ -81,7 +81,7 @@ command:
   attack:
     enabled: "<prefix><text>Tryb ataku <primary>włączony</primary>.</text>"
     disabled: "<prefix><text>Tryb ataku <success>wyłączony</success>.</text>"
-  verify: "<prefix><text>Oznaczono <primary><player></primary> jako zweryfikowanego.</text>"
+  verify: "<prefix><text><primary><player></primary> pominie sprawdzanie przy następnym wejściu.</text>"
   lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
   status:
     - "<prefix><text>Status</text>"
