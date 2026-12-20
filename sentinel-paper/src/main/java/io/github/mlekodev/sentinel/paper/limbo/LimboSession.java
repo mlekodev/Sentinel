@@ -525,7 +525,18 @@ final class LimboSession implements BubblePort<LimboPacket> {
                 new WrapperPlayServerChangeGameState(WrapperPlayServerChangeGameState.Reason.START_LOADING_CHUNKS, 0f));
         final BaseChunk[] sections = new BaseChunk[OVERWORLD_SECTIONS];
         for (int i = 0; i < sections.length; i++) {
-            sections[i] = new Chunk_v1_18(this.user.getClientVersion());
+            final Chunk_v1_18 section = new Chunk_v1_18(this.user.getClientVersion());
+            // Fresh palettes have no entries; the client reads entry 0 for every block and biome and crashes
+            // ("Missing Palette entry for index 0"). Give both palettes one valid entry: air and biome id 0.
+            section.getChunkData().set(0, 0, 0, 0);
+            for (int x = 0; x < 4; x++) {
+                for (int y = 0; y < 4; y++) {
+                    for (int z = 0; z < 4; z++) {
+                        section.getBiomeData().set(x, y, z, 0);
+                    }
+                }
+            }
+            sections[i] = section;
         }
         final Column column = new Column(0, 0, true, sections, new TileEntity[0], new NBTCompound());
         final LightData light = new LightData(
