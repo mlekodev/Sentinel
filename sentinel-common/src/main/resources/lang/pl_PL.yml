@@ -8,13 +8,24 @@ limbo:
 
 captcha:
   prompt:
-    glyphs: "<text>Wpisz <primary>znaki</primary> widoczne na mapie.</text>"
-    glyphs-reverse: "<text>Wpisz <primary>znaki</primary> z mapy <primary>od prawej do lewej</primary>.</text>"
-    glyphs-color: "<text>Wpisz tylko <primary><ink></primary> znaki z mapy.</text>"
+    task:
+      all: "<text><hint>Wpisz <primary>wszystkie</primary> znaki <primary><order></primary>.</text>"
+      color: "<text><hint>Wpisz tylko <primary><ink></primary> znaki, <primary><order></primary>.</text>"
+      not-color: "<text><hint>Wpisz znaki, które <primary>nie są <ink></primary>, <primary><order></primary>.</text>"
+      digits: "<text><hint>Wpisz tylko <primary>cyfry</primary>, <primary><order></primary>.</text>"
+      letters: "<text><hint>Wpisz tylko <primary>litery</primary>, <primary><order></primary>.</text>"
+      odd: "<text><hint>Wpisz <primary>co drugi znak, zaczynając od pierwszego</primary> (licząc od lewej), <primary><order></primary>.</text>"
+      even: "<text><hint>Wpisz <primary>co drugi znak, zaczynając od drugiego</primary> (licząc od lewej), <primary><order></primary>.</text>"
+      marked: "<text><hint>Wpisz tylko <primary>podkreślone</primary> znaki, <primary><order></primary>.</text>"
     counting: "<text>Ile widzisz <primary><shape></primary>? Wpisz liczbę.</text>"
     rotation: "<text>Który kształt stoi <primary>prosto</primary>? Wpisz jego numer.</text>"
-    temporal: "<text>Obserwuj mapę i wpisz <primary>znaki</primary>, które się pojawią.</text>"
   attempts-left: "<muted>Zła odpowiedź. Pozostało prób: <primary><attempts></primary>.</muted>"
+  order:
+    forward: "od lewej do prawej"
+    reverse: "od prawej do lewej"
+  hint:
+    static: "Spójrz na mapę. "
+    temporal: "Obserwuj mapę: każdy znak pojawia się tylko na chwilę. "
   color:
     red: "czerwone"
     blue: "niebieskie"

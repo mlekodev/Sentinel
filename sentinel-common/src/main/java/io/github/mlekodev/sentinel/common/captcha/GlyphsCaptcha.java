@@ -21,29 +21,28 @@ import io.github.mlekodev.sentinel.api.captcha.CaptchaChallenge;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaStyle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.random.RandomGenerator;
 
 /**
- * Distorted characters with a per-challenge instruction.
+ * Distorted characters with a random task.
  *
- * <p>Every challenge picks one of several instructions: type the characters, type them right to left, or type
- * only the characters of a named colour (the others are decoys in a second colour). A solver therefore has to
- * read the prompt and reason about colour, not only run OCR on the image. Glyph skeletons come from the server's
- * {@link StyleProfile}; each challenge adds its own jitter, rotation, slant, sine warp, distractor strokes in the
- * text colours and background-coloured cuts through the text.
+ * <p>Every challenge draws a {@link CaptchaTask}: which characters to type (by colour, type, position or underline)
+ * and in which order. Plain "type everything left to right" is never drawn. Glyph skeletons come from the server's
+ * {@link StyleProfile}; each challenge adds its own jitter, rotation, slant, sine warp, thin distractor curves in
+ * the text colours and background-coloured cuts through the text.
  */
 public final class GlyphsCaptcha implements CaptchaGenerator {
 
     /** Generator id, also the config family name. */
     public static final String ID = "glyphs";
 
-    /** Prompt keys, one per instruction. */
-    public static final String PROMPT_PLAIN = "captcha.prompt.glyphs";
+    /** Inner margin, in pixels, that text strokes never cross. */
+    static final float MARGIN = 6f;
 
-    public static final String PROMPT_REVERSE = "captcha.prompt.glyphs-reverse";
-    public static final String PROMPT_COLOR = "captcha.prompt.glyphs-color";
+    /** One drawn polyline of the answer text, with the index of the character it belongs to. */
+    record Stroke(float[] points, float width, byte ink, int index) {}
 
     @Override
     public String id() {
@@ -54,89 +53,62 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
     public CaptchaChallenge generate(final CaptchaStyle style, final RandomGenerator random) {
         final StyleProfile profile = StyleProfile.cached(style.seed());
         final double difficulty = style.difficulty();
-        final int instruction = random.nextInt(3);
         final byte background = pick(profile.backgrounds(), random);
-
-        // Longer strings stop being readable once warped; difficulty comes from distortion and instructions.
-        final int length = 4 + (difficulty >= 0.5 ? 1 : 0) + (instruction == 2 ? 1 : 0);
-        final char[] text = new char[length];
-        for (int i = 0; i < length; i++) {
-            text[i] = StrokeFont.ALPHABET.charAt(random.nextInt(StrokeFont.ALPHABET.length()));
-        }
-
-        final byte[] inks = new byte[length];
-        final StringBuilder answer = new StringBuilder();
-        final Map<String, String> args;
-        final String promptKey;
-        if (instruction == 2) {
-            final NamedColor[] pair = NamedColor.distinctPair(background, random);
-            final boolean[] target = new boolean[length];
-            int targets = 0;
-            for (int i = 0; i < length; i++) {
-                target[i] = random.nextBoolean();
-                targets += target[i] ? 1 : 0;
-            }
-            // Keep at least two characters of each colour so neither half is trivially empty.
-            while (targets < 2 || targets > length - 2) {
-                final int i = random.nextInt(length);
-                target[i] = targets < 2;
-                targets = 0;
-                for (final boolean t : target) {
-                    targets += t ? 1 : 0;
-                }
-            }
-            for (int i = 0; i < length; i++) {
-                inks[i] = target[i] ? pair[0].shade(random) : pair[1].shade(random);
-                if (target[i]) {
-                    answer.append(text[i]);
-                }
-            }
-            promptKey = PROMPT_COLOR;
-            args = Map.of("ink", pair[0].translationKey());
-        } else {
-            final byte ink = readableInk(profile, background, random);
-            for (int i = 0; i < length; i++) {
-                inks[i] = ink;
-            }
-            answer.append(text);
-            if (instruction == 1) {
-                answer.reverse();
-                promptKey = PROMPT_REVERSE;
-            } else {
-                promptKey = PROMPT_PLAIN;
-            }
-            args = Map.of();
-        }
+        final int length = 5 + (difficulty >= 0.5 ? 1 : 0);
+        final CaptchaTask task =
+                CaptchaTask.plan(length, background, profile, false, true, CaptchaTask.HINT_STATIC, random);
 
         final MapCanvas canvas = new MapCanvas(background);
         speckle(canvas, background, random, difficulty);
         final Warp warp = Warp.random(profile, difficulty, random);
-
-        for (final Stroke stroke : layoutText(profile, text, inks, difficulty, warp, random)) {
+        final List<Stroke> strokes = layoutText(profile, task.text(), task.inks(), difficulty, warp, random);
+        for (final Stroke stroke : strokes) {
             canvas.polyline(stroke.points(), stroke.width(), stroke.ink());
         }
+        underline(canvas, strokes, task, profile);
 
-        // Distractor curves in the text colours, so colour alone cannot separate signal from noise. They stay
-        // clearly thinner than the glyph strokes, which a human separates at a glance.
+        // Distractor curves in the text colours, clearly thinner than glyph strokes.
         final float thin = Math.max(1.0f, profile.strokeMin() * 0.45f);
         final int curves = 1 + (int) Math.round(difficulty * 2);
         for (int c = 0; c < curves; c++) {
-            canvas.polyline(warp.apply(randomCurve(random)), thin, inks[random.nextInt(length)]);
+            canvas.polyline(warp.apply(randomCurve(random)), thin, task.inks()[random.nextInt(length)]);
         }
         // Thin background-coloured cuts break connected components without erasing whole strokes.
         final int cuts = 1 + (int) Math.round(difficulty * 2);
         for (int c = 0; c < cuts; c++) {
             canvas.polyline(warp.apply(randomCurve(random)), 1.0f, background);
         }
-
-        return new CaptchaChallenge(List.of(List.of(canvas.toBytes())), 1, promptKey, args, answer.toString());
+        return new CaptchaChallenge(
+                List.of(List.of(canvas.toBytes())), 1, task.promptKey(), task.args(), task.answer());
     }
 
-    /** Inner margin, in pixels, that text strokes never cross. */
-    static final float MARGIN = 6f;
-
-    /** One drawn polyline of the answer text. */
-    record Stroke(float[] points, float width, byte ink) {}
+    /** Draws a thick, short bar under every marked character, in that character's colour. */
+    static void underline(
+            final MapCanvas canvas, final List<Stroke> strokes, final CaptchaTask task, final StyleProfile profile) {
+        final int length = task.text().length;
+        final float[] minX = new float[length];
+        final float[] maxX = new float[length];
+        final float[] maxY = new float[length];
+        Arrays.fill(minX, Float.MAX_VALUE);
+        Arrays.fill(maxX, -Float.MAX_VALUE);
+        Arrays.fill(maxY, -Float.MAX_VALUE);
+        for (final Stroke stroke : strokes) {
+            final float[] p = stroke.points();
+            final int i = stroke.index();
+            for (int k = 0; k < p.length; k += 2) {
+                minX[i] = Math.min(minX[i], p[k]);
+                maxX[i] = Math.max(maxX[i], p[k]);
+                maxY[i] = Math.max(maxY[i], p[k + 1]);
+            }
+        }
+        final float width = Math.max(1.5f, profile.strokeMin());
+        for (int i = 0; i < length; i++) {
+            if (task.marked()[i] && minX[i] <= maxX[i]) {
+                final float y = maxY[i] + width + 2f;
+                canvas.line(minX[i], y, maxX[i], y, width, task.inks()[i]);
+            }
+        }
+    }
 
     /**
      * Places, distorts and warps every character, then scales and centres the result so that no stroke crosses
@@ -167,7 +139,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
             for (final float[] path : profile.skeleton(text[i])) {
                 final float[] placed =
                         place(path, profile.glyphJitter(), scale, slant, angle, x, baseline + dy, random);
-                strokes.add(new Stroke(warp.apply(subdivide(placed, 4)), width, inks[i]));
+                strokes.add(new Stroke(warp.apply(subdivide(placed, 4)), width, inks[i], i));
             }
             x += cell * advance;
         }
@@ -177,6 +149,9 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
 
     /** Scales (never enlarges) and centres strokes so that every stroke edge stays inside the margin. */
     static void fit(final List<Stroke> strokes) {
+        if (strokes.isEmpty()) {
+            return;
+        }
         float minX = Float.MAX_VALUE;
         float minY = Float.MAX_VALUE;
         float maxX = -Float.MAX_VALUE;
@@ -191,9 +166,6 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
                 minY = Math.min(minY, p[i + 1]);
                 maxY = Math.max(maxY, p[i + 1]);
             }
-        }
-        if (strokes.isEmpty()) {
-            return;
         }
         final float limit = MapCanvas.SIZE - 2 * MARGIN - 2 * radius;
         final float factor =

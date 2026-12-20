@@ -9,13 +9,24 @@ limbo:
 
 captcha:
   prompt:
-    glyphs: "<text>Type the <primary>characters</primary> shown on the map.</text>"
-    glyphs-reverse: "<text>Type the <primary>characters</primary> shown on the map <primary>from right to left</primary>.</text>"
-    glyphs-color: "<text>Type only the <primary><ink></primary> characters shown on the map.</text>"
+    task:
+      all: "<text><hint>Type <primary>all</primary> the characters <primary><order></primary>.</text>"
+      color: "<text><hint>Type only the <primary><ink></primary> characters, <primary><order></primary>.</text>"
+      not-color: "<text><hint>Type every character that is <primary>not <ink></primary>, <primary><order></primary>.</text>"
+      digits: "<text><hint>Type only the <primary>digits</primary>, <primary><order></primary>.</text>"
+      letters: "<text><hint>Type only the <primary>letters</primary>, <primary><order></primary>.</text>"
+      odd: "<text><hint>Type <primary>every other character starting with the first</primary> (counting from the left), <primary><order></primary>.</text>"
+      even: "<text><hint>Type <primary>every other character starting with the second</primary> (counting from the left), <primary><order></primary>.</text>"
+      marked: "<text><hint>Type only the <primary>underlined</primary> characters, <primary><order></primary>.</text>"
     counting: "<text>How many <primary><shape></primary> do you see? Type the number.</text>"
     rotation: "<text>Which shape is <primary>upright</primary>? Type its number.</text>"
-    temporal: "<text>Watch the map and type the <primary>characters</primary> that appear.</text>"
   attempts-left: "<muted>Wrong answer. <primary><attempts></primary> attempt(s) left.</muted>"
+  order:
+    forward: "from left to right"
+    reverse: "from right to left"
+  hint:
+    static: "Look at the map. "
+    temporal: "Watch the map: each character shows up only for a moment. "
   color:
     red: "red"
     blue: "blue"

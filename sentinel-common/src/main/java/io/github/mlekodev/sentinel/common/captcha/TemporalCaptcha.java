@@ -25,20 +25,18 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
- * Characters spread across animation frames.
+ * Characters spread across animation frames, with a random task.
  *
  * <p>Every character sits in a fixed slot and is visible for two consecutive frames only; no frame shows more
- * than half of the answer, so a single screenshot is never enough. Slot underlines stay visible so a player knows
- * how many characters to type. Each frame carries its own distractor curves, cuts and speckle, so naively
+ * than half of the characters, so a single screenshot is never enough. Slot underlines stay visible so a player
+ * knows how many characters there are. On top of that the player gets a random {@link CaptchaTask} (by colour,
+ * type or position, either order). Each frame carries its own distractor curves, cuts and speckle, so naively
  * overlaying all frames also accumulates all of the noise.
  */
 public final class TemporalCaptcha implements CaptchaGenerator {
 
     /** Generator id, also the config family name. */
     public static final String ID = "temporal";
-
-    /** Prompt key of the instruction. */
-    public static final String PROMPT = "captcha.prompt.temporal";
 
     /** Ticks each frame stays on screen. */
     static final int FRAME_DELAY_TICKS = 12;
@@ -58,12 +56,13 @@ public final class TemporalCaptcha implements CaptchaGenerator {
         final int length = 4 + (int) Math.round(difficulty * 2);
         final int frameCount = 6 + (int) Math.round(difficulty * 4);
 
-        final char[] text = new char[length];
-        for (int i = 0; i < length; i++) {
-            text[i] = StrokeFont.ALPHABET.charAt(random.nextInt(StrokeFont.ALPHABET.length()));
-        }
         final byte background = GlyphsCaptcha.pick(profile.backgrounds(), random);
-        final byte ink = GlyphsCaptcha.readableInk(profile, background, random);
+        // Slot underlines are always on screen, so underline-marking is not offered here.
+        final CaptchaTask task =
+                CaptchaTask.plan(length, background, profile, true, false, CaptchaTask.HINT_TEMPORAL, random);
+        final char[] text = task.text();
+        final byte[] inks = task.inks();
+        final byte lineInk = GlyphsCaptcha.readableInk(profile, background, random);
         final boolean[][] visible = schedule(length, frameCount, random);
 
         // Glyph geometry is fixed per slot across frames so a human sees each character stay in place.
@@ -80,7 +79,7 @@ public final class TemporalCaptcha implements CaptchaGenerator {
         for (int i = 0; i < length; i++) {
             final float x = left + i * cell * advance;
             widths[i] = profile.strokeMin() + (float) random.nextDouble() * (profile.strokeMax() - profile.strokeMin());
-            final float angle = (float) ((random.nextDouble() * 2 - 1) * (0.12 + 0.18 * difficulty));
+            final float angle = (float) ((random.nextDouble() * 2 - 1) * (0.1 + 0.12 * difficulty));
             final float slant = (float) ((random.nextDouble() * 2 - 1) * profile.slantMax());
             final List<float[]> paths = new ArrayList<>();
             for (final float[] path : profile.skeleton(text[i])) {
@@ -99,21 +98,21 @@ public final class TemporalCaptcha implements CaptchaGenerator {
             final MapCanvas canvas = new MapCanvas(background);
             GlyphsCaptcha.speckle(canvas, background, random, difficulty);
             for (int i = 0; i < length; i++) {
-                canvas.polyline(underlines[i], 1.0f, ink);
+                canvas.polyline(underlines[i], 1.0f, lineInk);
                 if (visible[f][i]) {
                     for (final float[] path : glyphs.get(i)) {
-                        canvas.polyline(path, widths[i], ink);
+                        canvas.polyline(path, widths[i], inks[i]);
                     }
                 }
             }
             final int curves = 1 + (int) Math.round(difficulty * 2);
             for (int c = 0; c < curves; c++) {
-                canvas.polyline(warp.apply(GlyphsCaptcha.randomCurve(random)), thin, ink);
+                canvas.polyline(warp.apply(GlyphsCaptcha.randomCurve(random)), thin, inks[random.nextInt(length)]);
             }
             canvas.polyline(warp.apply(GlyphsCaptcha.randomCurve(random)), 1.0f, background);
             frames.add(List.of(canvas.toBytes()));
         }
-        return new CaptchaChallenge(frames, FRAME_DELAY_TICKS, PROMPT, new String(text));
+        return new CaptchaChallenge(frames, FRAME_DELAY_TICKS, task.promptKey(), task.args(), task.answer());
     }
 
     /**

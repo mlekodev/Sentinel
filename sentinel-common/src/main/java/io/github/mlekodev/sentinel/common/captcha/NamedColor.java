@@ -65,6 +65,22 @@ public enum NamedColor {
         return true;
     }
 
+    /** Returns whether {@code color} is one of this colour's palette shades. */
+    public boolean matches(final byte color) {
+        return (color & 0xFF) / 4 == this.base;
+    }
+
+    /** Returns every named colour whose shades are all readable on {@code background}. */
+    public static List<NamedColor> readableColors(final byte background) {
+        final List<NamedColor> readable = new ArrayList<>();
+        for (final NamedColor color : values()) {
+            if (color.readableOn(background)) {
+                readable.add(color);
+            }
+        }
+        return readable;
+    }
+
     /**
      * Picks two different colours that are both readable on {@code background}. The first is the target colour.
      *

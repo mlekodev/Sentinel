@@ -76,8 +76,8 @@ class TemporalCaptchaTest {
             final CaptchaChallenge challenge = generate(i, i * 17L, i % 11 / 10.0);
             assertThat(challenge.frames()).hasSizeGreaterThanOrEqualTo(6);
             assertThat(challenge.frameDelayTicks()).isEqualTo(TemporalCaptcha.FRAME_DELAY_TICKS);
-            assertThat(challenge.promptKey()).isEqualTo(TemporalCaptcha.PROMPT);
-            assertThat(challenge.answer()).hasSizeBetween(4, 6);
+            assertThat(challenge.promptKey()).startsWith("captcha.prompt.task.");
+            assertThat(challenge.answer()).hasSizeBetween(2, 6);
             for (final char c : challenge.answer().toCharArray()) {
                 assertThat(StrokeFont.ALPHABET).contains(String.valueOf(c));
             }

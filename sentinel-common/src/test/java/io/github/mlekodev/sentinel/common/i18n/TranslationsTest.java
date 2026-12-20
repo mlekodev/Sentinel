@@ -69,6 +69,14 @@ class TranslationsTest {
                         .isEqualTo(placeholders(reference.get(key).orElseThrow())));
     }
 
+    @ParameterizedTest
+    @FieldSource("BUNDLED")
+    void hasEveryCaptchaTaskKey(final String tag) {
+        for (final String key : io.github.mlekodev.sentinel.common.captcha.CaptchaTask.translationKeys()) {
+            assertThat(languages.get(tag).get(key)).as("%s in %s", key, tag).isPresent();
+        }
+    }
+
     @Test
     void resolvesMinecraftLocales() {
         final Translator translator = new Translator(languages);
