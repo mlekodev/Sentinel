@@ -37,6 +37,7 @@ disconnect:
     - "<text>Automated behaviour detected.</text>"
 
 command:
+  invalid-ip: "<prefix><primary><input></primary> <text>is not a valid IP address.</text>"
   unknown-player: "<prefix><primary>Unknown player <player>.</primary>"
   no-permission: "<prefix><primary>You don't have permission to do that.</primary>"
   reloaded: "<prefix><text>Configuration reloaded in <primary><ms> ms</primary>.</text>"
@@ -55,3 +56,12 @@ alert:
   bot: "<prefix><muted>[<stage>]</muted> <primary><player></primary> <text><reason></text> <muted>(<risk>)</muted>"
   attack-started: "<prefix><primary>Attack detected.</primary> <text>Hardened mode enabled.</text>"
   attack-ended: "<prefix><success>Attack ended.</success> <text>Back to normal.</text>"
+
+network:
+  category:
+    residential: "residential"
+    mobile: "mobile"
+    hosting: "datacenter"
+    vpn: "VPN or proxy"
+    tor: "Tor"
+    unknown: "unknown"

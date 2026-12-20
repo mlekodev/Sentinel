@@ -17,6 +17,7 @@
  */
 package io.github.mlekodev.sentinel.paper.message;
 
+import io.github.mlekodev.sentinel.api.network.NetworkCategory;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
 import io.github.mlekodev.sentinel.common.theme.Theme;
 import java.util.Arrays;
@@ -83,7 +84,17 @@ public final class Messages {
         send(Bukkit.getConsoleSender(), key, placeholders);
     }
 
-    private String localeOf(final CommandSender sender) {
+    /** Translation key of a network category's display name. */
+    public static String categoryKey(final NetworkCategory category) {
+        return "network.category." + category.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Language used for the console and when a recipient's locale is unknown. */
+    public String defaultLocale() {
+        return this.consoleLocale;
+    }
+
+    public String localeOf(final CommandSender sender) {
         if (sender instanceof final Player player) {
             final Locale locale = player.locale();
             return locale.toString();

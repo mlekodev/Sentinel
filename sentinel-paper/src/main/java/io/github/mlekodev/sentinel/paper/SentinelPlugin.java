@@ -24,13 +24,16 @@ import io.github.mlekodev.sentinel.common.i18n.Language;
 import io.github.mlekodev.sentinel.common.i18n.LanguageLoader;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
 import io.github.mlekodev.sentinel.common.limiter.Throttle;
+import io.github.mlekodev.sentinel.common.network.AsnClassifier;
 import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
+import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
+import io.github.mlekodev.sentinel.paper.network.NetworkService;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.io.InputStream;
@@ -58,6 +61,7 @@ public final class SentinelPlugin extends JavaPlugin {
     private Messages messages;
     private SentinelImpl api;
     private PacketLimiterInjector limiter;
+    private NetworkService network;
 
     @Override
     public void onEnable() {
@@ -75,6 +79,15 @@ public final class SentinelPlugin extends JavaPlugin {
                 () -> this.config.packetLimiter, this.throttle, this.statistics, getSLF4JLogger());
         this.limiter.register();
 
+        try {
+            this.network = new NetworkService(dataPath().resolve("data"), loadClassifier(), getSLF4JLogger());
+        } catch (final IOException exception) {
+            throw new IllegalStateException("Could not load the bundled ASN list", exception);
+        }
+        this.network.configure(this.config.network);
+        this.api.network(this.network);
+        getServer().getPluginManager().registerEvents(new NetworkListener(this), this);
+
         getLifecycleManager()
                 .registerEventHandler(
                         LifecycleEvents.COMMANDS,
@@ -84,6 +97,9 @@ public final class SentinelPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.network != null) {
+            this.network.shutdown();
+        }
         if (this.limiter != null) {
             this.limiter.unregister();
         }
@@ -96,6 +112,7 @@ public final class SentinelPlugin extends JavaPlugin {
     public void reload() throws IOException {
         final SentinelConfig newConfig = ConfigLoader.load(dataPath().resolve("config.yml"));
         this.messages.update(loadTranslator(), newConfig.defaultLanguage);
+        this.network.configure(newConfig.network);
         this.config = newConfig;
     }
 
@@ -151,6 +168,19 @@ public final class SentinelPlugin extends JavaPlugin {
 
     public VerifiedStore verified() {
         return this.verified;
+    }
+
+    public NetworkService network() {
+        return this.network;
+    }
+
+    private AsnClassifier loadClassifier() throws IOException {
+        try (InputStream in = getResource("network/asns.txt")) {
+            if (in == null) {
+                throw new IOException("network/asns.txt is missing from the plugin jar");
+            }
+            return AsnClassifier.load(in);
+        }
     }
 
     public Statistics statistics() {

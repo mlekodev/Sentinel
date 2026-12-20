@@ -16,6 +16,8 @@ permissions:
     default: op
   sentinel.command.verify:
     default: op
+  sentinel.command.lookup:
+    default: op
   sentinel.alerts:
     description: Receive bot alerts and attack notifications.
     default: op

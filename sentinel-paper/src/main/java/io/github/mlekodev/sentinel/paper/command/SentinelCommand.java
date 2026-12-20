@@ -21,11 +21,17 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import io.github.mlekodev.sentinel.api.network.NetworkInfo;
+import io.github.mlekodev.sentinel.common.network.Addresses;
 import io.github.mlekodev.sentinel.paper.SentinelPlugin;
+import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
@@ -54,6 +60,10 @@ public final class SentinelCommand {
                         .requires(permission("sentinel.command.attack"))
                         .then(Commands.literal("on").executes(context -> command.attack(context, true)))
                         .then(Commands.literal("off").executes(context -> command.attack(context, false))))
+                .then(Commands.literal("lookup")
+                        .requires(permission("sentinel.command.lookup"))
+                        .then(Commands.argument("ip", StringArgumentType.greedyString())
+                                .executes(command::lookup)))
                 .then(Commands.literal("verify")
                         .requires(permission("sentinel.command.verify"))
                         .then(Commands.argument("player", StringArgumentType.word())
@@ -111,6 +121,27 @@ public final class SentinelCommand {
                 .verified()
                 .markVerified(target.getUniqueId(), Duration.ofDays(this.plugin.sentinelConfig().limbo.rememberDays));
         this.plugin.messages().send(sender(context), "command.verify", Placeholder.unparsed("player", name));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int lookup(final CommandContext<CommandSourceStack> context) {
+        final String input = StringArgumentType.getString(context, "ip").strip();
+        final CommandSender sender = sender(context);
+        final Messages messages = this.plugin.messages();
+        final Optional<InetAddress> address = Addresses.parseLiteral(input);
+        if (address.isEmpty()) {
+            messages.send(sender, "command.invalid-ip", Placeholder.unparsed("input", input));
+            return 0;
+        }
+        final NetworkInfo info = this.plugin.network().lookup(address.get());
+        final String locale = messages.localeOf(sender);
+        messages.send(
+                sender,
+                "command.lookup",
+                Placeholder.unparsed("ip", address.get().getHostAddress()),
+                Placeholder.component("category", messages.render(locale, Messages.categoryKey(info.category()))),
+                Placeholder.unparsed("asn", Integer.toString(info.asn())),
+                Placeholder.unparsed("org", Objects.requireNonNullElse(info.organization(), "")));
         return Command.SINGLE_SUCCESS;
     }
 

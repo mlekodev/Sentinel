@@ -1,0 +1,43 @@
+# Curated ASN classification used by Sentinel's network filter.
+#
+# Format: AS<number> <category>   # owner
+# Categories: hosting, vpn, mobile.
+#
+# Only list networks whose name gives no hint of what they are. Anything not listed here is
+# classified from keywords in its AS name ("hosting", "cloud", "vpn", "mobile", ...), and
+# networks that match nothing count as residential ISPs.
+# Operators can override any entry with network.allow / network.deny in config.yml.
+
+# --- Cloud and hosting providers ---
+AS16509   hosting   # Amazon (AWS)
+AS14618   hosting   # Amazon (AWS)
+AS15169   hosting   # Google
+AS396982  hosting   # Google Cloud
+AS8075    hosting   # Microsoft (Azure)
+AS13335   hosting   # Cloudflare (includes WARP)
+AS14061   hosting   # DigitalOcean
+AS16276   hosting   # OVH
+AS24940   hosting   # Hetzner
+AS63949   hosting   # Akamai Connected Cloud (Linode)
+AS20473   hosting   # Vultr (Choopa)
+AS51167   hosting   # Contabo
+AS60781   hosting   # Leaseweb
+AS9009    hosting   # M247
+AS12876   hosting   # Scaleway
+AS31898   hosting   # Oracle Cloud
+AS45102   hosting   # Alibaba Cloud
+AS132203  hosting   # Tencent Cloud
+AS53667   hosting   # FranTech (BuyVM)
+AS36352   hosting   # ColoCrossing
+AS8100    hosting   # QuadraNet
+
+# --- VPN infrastructure ---
+AS212238  vpn       # Datacamp
+AS136787  vpn       # TEFINCOM
+
+# --- Mobile carriers (informational; mobile and residential are both allowed) ---
+AS21928   mobile    # T-Mobile USA
+AS22394   mobile    # Verizon Wireless
+AS20057   mobile    # AT&T Mobility
+AS12912   mobile    # T-Mobile Polska
+AS8374    mobile    # Polkomtel (Plus)

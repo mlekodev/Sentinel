@@ -36,6 +36,7 @@ disconnect:
     - "<text>Wykryto zautomatyzowane zachowanie.</text>"
 
 command:
+  invalid-ip: "<prefix><primary><input></primary> <text>to nie jest poprawny adres IP.</text>"
   unknown-player: "<prefix><primary>Nieznany gracz <player>.</primary>"
   no-permission: "<prefix><primary>Nie masz do tego uprawnień.</primary>"
   reloaded: "<prefix><text>Konfiguracja przeładowana w <primary><ms> ms</primary>.</text>"
@@ -54,3 +55,12 @@ alert:
   bot: "<prefix><muted>[<stage>]</muted> <primary><player></primary> <text><reason></text> <muted>(<risk>)</muted>"
   attack-started: "<prefix><primary>Wykryto atak.</primary> <text>Włączono tryb wzmocniony.</text>"
   attack-ended: "<prefix><success>Atak zakończony.</success> <text>Powrót do normalnego trybu.</text>"
+
+network:
+  category:
+    residential: "domowej"
+    mobile: "komórkowej"
+    hosting: "centrum danych"
+    vpn: "VPN lub proxy"
+    tor: "Tor"
+    unknown: "nieznanej"
