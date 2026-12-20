@@ -23,19 +23,21 @@ Stop bot attacks before they become players. Catch the ones that slip through.
 
 ## Why Sentinel
 
-Most antibots kick bots after they join. Sentinel stops them **before the server even creates a player**, then keeps watching the few that get through.
+Sentinel protects a **Paper server directly**, without a proxy, and covers the whole path of a bot: from the first packet, through verification, to what it does after joining.
 
 |   |   |
 |---|---|
+| <img src=".github/assets/icons/image.svg" width="18" height="18" alt=""> **Captcha you cannot memorise** | Every captcha is drawn fresh for one player, never taken from a fixed pool. Four types (text with a task, animation, counting, upright pictures), and a secret style that changes every hour, on every restart and at the start of every attack. Collecting and labelling captchas from your server stops paying off. |
+| <img src=".github/assets/icons/globe.svg" width="18" height="18" alt=""> **Private network filter** | Datacenters, VPNs, proxies and Tor are rejected using public data kept on your server. No account, no API key, and players' IPs are never sent to anyone. |
+| <img src=".github/assets/icons/search.svg" width="18" height="18" alt=""> **Detection after joining** | Bots that pass verification (for example with humans solving captchas) are still caught: chat waves, movement copied from another player, and generated name series. They are banned automatically. |
 | <img src=".github/assets/icons/shield.svg" width="18" height="18" alt=""> **Virtual limbo** | New connections wait in a tiny virtual world outside your server while Sentinel checks they behave like a real Minecraft client. |
-| <img src=".github/assets/icons/image.svg" width="18" height="18" alt=""> **ML-resistant captcha** | Four captcha types on a map, random for every player, with a secret style that changes every hour. A solver trained on old captchas stops working. |
-| <img src=".github/assets/icons/globe.svg" width="18" height="18" alt=""> **Network filter** | Only home and mobile networks get in. Datacenters, VPNs, proxies and Tor are rejected. No account, no API key. |
 | <img src=".github/assets/icons/zap.svg" width="18" height="18" alt=""> **Packet limiter** | Floods and oversized packets are cut off on raw network frames, before the server spends any work on them. |
-| <img src=".github/assets/icons/search.svg" width="18" height="18" alt=""> **In-game detection** | Chat waves, copied movement (replay bots) and generated name series are found and banned automatically. |
 | <img src=".github/assets/icons/alert.svg" width="18" height="18" alt=""> **Attack mode** | A sudden wave of joins switches it on by itself and gives the captcha a fresh look at once. |
 | <img src=".github/assets/icons/message.svg" width="18" height="18" alt=""> **Simple messages** | Short, clear texts in Polish and English that a child understands. |
 
 ### Tested, not promised
+
+<sub>Local tests on Paper 1.20.6 with scripted bots, default settings.</sub>
 
 | Test | Result |
 |---|---|
@@ -43,6 +45,20 @@ Most antibots kick bots after they join. Sentinel stops them **before the server
 | 3 replay bots copying a player with a 2 s delay | **3 / 3** detected and banned |
 | Bot name series (`Bot_4821`, `Bot_1937`, …) | detected and banned |
 | Attack wave of 20 joins | attack mode on at once, off by itself after 60 s |
+
+### How it compares
+
+Other good free antibots exist, and each one does some of this. Here is what their source code showed when we checked (December 2026):
+
+| | [Sonar](https://github.com/jonesdevelopment/sonar) | [LimboFilter](https://github.com/Elytrium/LimboFilter) | [EpicGuard](https://github.com/4Drian3d/EpicGuard) | **Sentinel** |
+|---|---|---|---|---|
+| Runs on Paper without a proxy | yes | no (Velocity) | yes | **yes** |
+| Virtual world before joining | yes | yes | no | **yes** |
+| Captcha | text, from a pool of pre-made images | text, from a pre-made pool | no | **4 types, made fresh per player, rotating secret style** |
+| VPN / datacenter filter | no | no | yes, sends IPs to proxycheck.io | **yes, offline, no API key** |
+| Detection after joining | no | no | similar names at login | **chat waves, copied movement, name series** |
+
+Sonar checks gravity, collisions and vehicles in its virtual world, which Sentinel does not. If you run a Velocity or BungeeCord network, Sonar or LimboFilter on the proxy is a strong choice.
 
 ## Quick start
 
