@@ -27,6 +27,8 @@ import io.papermc.paper.network.ChannelInitializeListenerHolder;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import net.kyori.adventure.key.Key;
 import org.slf4j.Logger;
@@ -38,11 +40,16 @@ import org.slf4j.Logger;
 public final class PacketLimiterInjector {
 
     private static final Key KEY = Key.key("sentinel", "packet-limiter");
+    /** At most one log line per address in this window, so a flood cannot flood the console. */
+    private static final long LOG_INTERVAL_NANOS = Duration.ofSeconds(5).toNanos();
+
+    private static final int LOG_PURGE_THRESHOLD = 4096;
 
     private final Supplier<SentinelConfig.PacketLimiter> config;
     private final Throttle throttle;
     private final Statistics statistics;
     private final Logger logger;
+    private final Map<InetAddress, Long> lastLogged = new ConcurrentHashMap<>();
 
     public PacketLimiterInjector(
             final Supplier<SentinelConfig.PacketLimiter> config,
@@ -61,6 +68,25 @@ public final class PacketLimiterInjector {
 
     public void unregister() {
         ChannelInitializeListenerHolder.removeListener(KEY);
+    }
+
+    private void logViolation(
+            final InetAddress address, final FrameLimiter.Verdict verdict, final Duration refusedFor) {
+        final long now = System.nanoTime();
+        if (this.lastLogged.size() > LOG_PURGE_THRESHOLD) {
+            this.lastLogged.values().removeIf(last -> now - last > LOG_INTERVAL_NANOS);
+        }
+        final Long previous = this.lastLogged.get(address);
+        if (previous != null && now - previous < LOG_INTERVAL_NANOS) {
+            return;
+        }
+        this.lastLogged.put(address, now);
+        if (refusedFor.isZero()) {
+            this.logger.info("Closed {} ({})", address.getHostAddress(), verdict);
+        } else {
+            this.logger.info(
+                    "Closed {} ({}); refusing it for {}s", address.getHostAddress(), verdict, refusedFor.toSeconds());
+        }
     }
 
     private void inject(final Channel channel) {
@@ -93,14 +119,8 @@ public final class PacketLimiterInjector {
                 .addAfter(
                         FrameLimitHandler.SPLITTER, FrameLimitHandler.NAME, new FrameLimitHandler(limiter, verdict -> {
                             this.statistics.recordBlocked();
-                            // Log once per throttle period, so a flood from one address cannot flood the console.
-                            if (this.throttle.throttle(address, throttleFor)) {
-                                this.logger.info(
-                                        "Closed {} ({}); refusing it for {}s",
-                                        address.getHostAddress(),
-                                        verdict,
-                                        throttleFor.toSeconds());
-                            }
+                            final boolean throttled = this.throttle.throttle(address, throttleFor);
+                            logViolation(address, verdict, throttled ? throttleFor : Duration.ZERO);
                         }));
     }
 }
