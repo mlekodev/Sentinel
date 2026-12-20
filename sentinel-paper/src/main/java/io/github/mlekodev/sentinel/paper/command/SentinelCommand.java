@@ -104,6 +104,10 @@ public final class SentinelCommand {
 
     private int attack(final CommandContext<CommandSourceStack> context, final boolean on) {
         this.plugin.attack().setManual(on);
+        if (on) {
+            // Captchas collected before the attack stop matching right away.
+            this.plugin.captchaSeed().rotateNow();
+        }
         this.plugin.messages().broadcast("sentinel.alerts", on ? "command.attack.enabled" : "command.attack.disabled");
         return Command.SINGLE_SUCCESS;
     }

@@ -40,6 +40,7 @@ import io.github.mlekodev.sentinel.paper.limbo.LimboListener;
 import io.github.mlekodev.sentinel.paper.limbo.check.ChunkBatchCheck;
 import io.github.mlekodev.sentinel.paper.limbo.check.RotationContinuityCheck;
 import io.github.mlekodev.sentinel.paper.limbo.check.TeleportEchoCheck;
+import io.github.mlekodev.sentinel.paper.listener.AttackMonitor;
 import io.github.mlekodev.sentinel.paper.listener.DetectionListener;
 import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
@@ -76,6 +77,7 @@ public final class SentinelPlugin extends JavaPlugin {
     private PacketListenerCommon limboListener;
     private CaptchaSeed captchaSeed;
     private DetectionListener detection;
+    private AttackMonitor attackMonitor;
 
     @Override
     public void onEnable() {
@@ -109,6 +111,8 @@ public final class SentinelPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new NetworkListener(this), this);
         this.detection = new DetectionListener(this);
         this.detection.start();
+        this.attackMonitor = new AttackMonitor(this);
+        this.attackMonitor.start();
 
         // PacketEvents is a separate plugin (see paper-plugin.yml); it is loaded and initialised by then.
         this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this));
@@ -124,6 +128,9 @@ public final class SentinelPlugin extends JavaPlugin {
     public void onDisable() {
         if (this.detection != null) {
             this.detection.stop();
+        }
+        if (this.attackMonitor != null) {
+            this.attackMonitor.stop();
         }
         if (this.limboListener != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(this.limboListener);
