@@ -118,6 +118,11 @@ public final class SentinelConfig {
         public int attempts = 3;
         public int timeoutSeconds = 45;
 
+        @Comment(
+                "Minutes between new secret captcha style seeds. The seed is random, lives only in memory\n"
+                        + "and never touches disk; a restart also draws a new one. Lower means collected captchas go stale faster.")
+        public int seedRotationMinutes = 60;
+
         @Comment("Captcha families to draw from. Remove one to disable it.")
         public List<String> families = new ArrayList<>(List.of("glyphs", "temporal", "counting", "rotation"));
 

@@ -23,7 +23,6 @@ import io.github.mlekodev.sentinel.api.captcha.CaptchaStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.random.RandomGenerator;
 
 /**
@@ -46,8 +45,6 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
     public static final String PROMPT_REVERSE = "captcha.prompt.glyphs-reverse";
     public static final String PROMPT_COLOR = "captcha.prompt.glyphs-color";
 
-    private final Map<Long, StyleProfile> profiles = new ConcurrentHashMap<>();
-
     @Override
     public String id() {
         return ID;
@@ -55,7 +52,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
 
     @Override
     public CaptchaChallenge generate(final CaptchaStyle style, final RandomGenerator random) {
-        final StyleProfile profile = this.profiles.computeIfAbsent(style.seed(), StyleProfile::of);
+        final StyleProfile profile = StyleProfile.cached(style.seed());
         final double difficulty = style.difficulty();
         final int instruction = random.nextInt(3);
         final byte background = pick(profile.backgrounds(), random);

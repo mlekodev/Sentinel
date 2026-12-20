@@ -71,6 +71,22 @@ public final class StyleProfile {
         this.inks = pickColors(random, 10, false);
     }
 
+    private static volatile StyleProfile last;
+
+    /**
+     * Returns the profile for {@code seed}, reusing the previous one when the seed has not changed. Only the latest
+     * profile is kept, so rotating seeds never accumulate in memory.
+     */
+    public static StyleProfile cached(final long seed) {
+        final StyleProfile current = last;
+        if (current != null && current.seed == seed) {
+            return current;
+        }
+        final StyleProfile fresh = new StyleProfile(seed);
+        last = fresh;
+        return fresh;
+    }
+
     /** Derives the profile for a server seed. The same seed always gives the same profile. */
     public static StyleProfile of(final long seed) {
         return new StyleProfile(seed);
