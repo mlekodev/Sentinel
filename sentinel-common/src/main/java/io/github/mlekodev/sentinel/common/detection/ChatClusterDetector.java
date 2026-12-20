@@ -35,6 +35,11 @@ import java.util.UUID;
  * repeated letters), so small per-bot variations do not hide the cluster. Longer messages are compared with
  * character-trigram Jaccard similarity; short ones with normalised Levenshtein distance.
  *
+ * <p>Links are compared separately: messages from different players that point to the same website, server address
+ * or any Discord invite belong together even when the rest differs (see {@link LinkExtractor}). The text itself is
+ * compared without links and without random-looking tokens ({@code aK3fQz9P}), which bots append to dodge
+ * duplicate filters.
+ *
  * <p>Not thread-safe: call it from one thread (for example the chat event handler under a lock).
  */
 public final class ChatClusterDetector {
@@ -48,7 +53,7 @@ public final class ChatClusterDetector {
     /** Messages shorter than this after normalisation ("hi", "ok") are never clustered. */
     static final int MIN_LENGTH = 6;
 
-    private record Entry(UUID player, String text, Set<String> trigrams, Instant time) {}
+    private record Entry(UUID player, String text, Set<String> trigrams, Set<String> links, Instant time) {}
 
     private final Deque<Entry> recent = new ArrayDeque<>();
     private final int clusterSize;
@@ -72,11 +77,12 @@ public final class ChatClusterDetector {
      */
     public Set<UUID> observe(final UUID player, final String message, final Instant now) {
         expire(now);
-        final String text = normalize(message);
-        if (text.length() < MIN_LENGTH) {
+        final LinkExtractor.Result links = LinkExtractor.extract(message);
+        final String text = normalize(stripRandomTokens(links.withoutLinks()));
+        if (text.length() < MIN_LENGTH && links.targets().isEmpty()) {
             return Set.of();
         }
-        final Entry entry = new Entry(player, text, trigrams(text), now);
+        final Entry entry = new Entry(player, text, trigrams(text), links.targets(), now);
         final Set<UUID> cluster = new LinkedHashSet<>();
         cluster.add(player);
         for (final Entry other : this.recent) {
@@ -113,7 +119,59 @@ public final class ChatClusterDetector {
         return out.toString();
     }
 
+    /** Removes tokens that look generated rather than typed: letters mixed with digits or with random case. */
+    static String stripRandomTokens(final String message) {
+        final StringBuilder out = new StringBuilder(message.length());
+        for (final String token : message.split("\\s+")) {
+            if (!looksRandom(token)) {
+                out.append(token).append(' ');
+            }
+        }
+        return out.toString();
+    }
+
+    private static boolean looksRandom(final String token) {
+        // Leetspeak (j0in, s3rver) is a disguised word, not random noise, so common swaps are undone first.
+        final String word = token.replaceAll("[^\\p{L}\\p{N}]", "")
+                .replace('0', 'o')
+                .replace('1', 'i')
+                .replace('3', 'e')
+                .replace('4', 'a')
+                .replace('5', 's')
+                .replace('7', 't');
+        if (word.length() < 3) {
+            return false;
+        }
+        boolean letter = false;
+        boolean digit = false;
+        int caseChanges = 0;
+        int vowels = 0;
+        for (int i = 0; i < word.length(); i++) {
+            final char c = word.charAt(i);
+            letter |= Character.isLetter(c);
+            digit |= Character.isDigit(c);
+            if (i > 1
+                    && Character.isLetter(c)
+                    && Character.isLetter(word.charAt(i - 1))
+                    && Character.isUpperCase(c) != Character.isUpperCase(word.charAt(i - 1))) {
+                caseChanges++;
+            }
+            if ("aeiouyąęó".indexOf(Character.toLowerCase(c)) >= 0) {
+                vowels++;
+            }
+        }
+        return (letter && digit) || caseChanges >= 2 || (word.length() >= 5 && vowels == 0);
+    }
+
     private static boolean similar(final Entry a, final Entry b) {
+        for (final String link : a.links()) {
+            if (b.links().contains(link) && !LinkExtractor.isCommon(link)) {
+                return true;
+            }
+        }
+        if (a.text().length() < MIN_LENGTH || b.text().length() < MIN_LENGTH) {
+            return false;
+        }
         if (a.text().length() < SHORT_MESSAGE || b.text().length() < SHORT_MESSAGE) {
             final int longest = Math.max(a.text().length(), b.text().length());
             return 1.0 - (double) levenshtein(a.text(), b.text()) / longest >= SIMILARITY;
