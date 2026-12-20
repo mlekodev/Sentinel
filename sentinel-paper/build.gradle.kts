@@ -54,6 +54,8 @@ tasks {
         minecraftVersion("1.20.6")
         downloadPlugins {
             github("retrooper", "packetevents", "v${libs.versions.packetevents.get()}", "packetevents-spigot-${libs.versions.packetevents.get()}.jar")
+            // Lets newer clients (for example 1.21.4) join the 1.20.6 test server.
+            hangar("ViaVersion", libs.versions.viaversion.get())
         }
     }
     processResources {
