@@ -1,0 +1,169 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.common.detection;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Scores nicknames of joining players and finds waves of names made by the same generator.
+ *
+ * <p>A single odd-looking name only adds a small risk, below the default alert threshold, because plenty of real
+ * players have strange names. High risk needs a pattern across recent joins: several names with the same shape
+ * (letters, digits and underscores in the same places) that also share a prefix or suffix, such as
+ * {@code Bot_1234, Bot_5521, Bot_9013}, or several random-looking names with the same shape ignoring case.
+ *
+ * <p>Not thread-safe: call it from one thread.
+ */
+public final class NicknameDetector {
+
+    /** Risk of one random-looking name on its own. */
+    static final double RANDOM_RISK = 0.3;
+
+    /** Risk of every name in a generated series. */
+    static final double SERIES_RISK = 0.75;
+
+    /** Shared prefix or suffix length that ties a series together. */
+    static final int AFFIX = 3;
+
+    /** Random-looking names with one shape needed for a random-burst series. */
+    static final int RANDOM_BURST = 4;
+
+    /** Outcome for one joining player. */
+    public record Result(double risk, List<String> reasons, Set<UUID> series) {
+        static final Result CLEAN = new Result(0.0, List.of(), Set.of());
+    }
+
+    private record Join(UUID player, String name, String shape, String coarse, boolean random) {}
+
+    private final Deque<Join> recent = new ArrayDeque<>();
+    private final int window;
+    private final int seriesSize;
+
+    /**
+     * @param window recent joins kept for comparison, at least 2
+     * @param seriesSize names sharing shape and affix that form a series, at least 2
+     */
+    public NicknameDetector(final int window, final int seriesSize) {
+        if (window < 2 || seriesSize < 2) {
+            throw new IllegalArgumentException("window and seriesSize must be at least 2");
+        }
+        this.window = window;
+        this.seriesSize = seriesSize;
+    }
+
+    /** Records a join and scores it. {@code series} lists every player in the series the name belongs to. */
+    public Result observe(final UUID player, final String name) {
+        final String shape = shape(name);
+        final Join join = new Join(player, name, shape, coarse(shape), looksRandom(name));
+        final Set<UUID> affixSeries = new LinkedHashSet<>();
+        final Set<UUID> randomSeries = new LinkedHashSet<>();
+        affixSeries.add(player);
+        randomSeries.add(player);
+        for (final Join other : this.recent) {
+            if (other.player().equals(player)) {
+                continue;
+            }
+            if (other.shape().equals(join.shape()) && sharesAffix(other.name(), name)) {
+                affixSeries.add(other.player());
+            }
+            // Generators often randomise letter case too, so random names compare by case-free shape.
+            if (join.random() && other.random() && other.coarse().equals(join.coarse())) {
+                randomSeries.add(other.player());
+            }
+        }
+        this.recent.addLast(join);
+        while (this.recent.size() > this.window) {
+            this.recent.removeFirst();
+        }
+
+        final List<String> reasons = new ArrayList<>();
+        Set<UUID> series = Set.of();
+        double risk = 0.0;
+        if (affixSeries.size() >= this.seriesSize) {
+            risk = SERIES_RISK;
+            series = affixSeries;
+            reasons.add("name-series");
+        } else if (randomSeries.size() >= RANDOM_BURST) {
+            risk = SERIES_RISK;
+            series = randomSeries;
+            reasons.add("random-name-burst");
+        } else if (join.random()) {
+            risk = RANDOM_RISK;
+        }
+        if (join.random()) {
+            reasons.add("random-name");
+        }
+        return risk == 0.0 ? Result.CLEAN : new Result(risk, List.copyOf(reasons), Set.copyOf(series));
+    }
+
+    /** Maps letters to {@code a}/{@code A}, digits to {@code 9} and keeps everything else. */
+    static String shape(final String name) {
+        final StringBuilder out = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            final char c = name.charAt(i);
+            out.append(Character.isDigit(c) ? '9' : Character.isUpperCase(c) ? 'A' : Character.isLetter(c) ? 'a' : c);
+        }
+        return out.toString();
+    }
+
+    /** The shape with upper- and lower-case letters merged. */
+    static String coarse(final String shape) {
+        return shape.replace('A', 'a');
+    }
+
+    /** Long consonant runs or almost no vowels among enough letters. */
+    static boolean looksRandom(final String name) {
+        final String lower = name.toLowerCase(Locale.ROOT);
+        int letters = 0;
+        int vowels = 0;
+        int run = 0;
+        int longestRun = 0;
+        for (int i = 0; i < lower.length(); i++) {
+            final char c = lower.charAt(i);
+            if (c < 'a' || c > 'z') {
+                run = 0;
+                continue;
+            }
+            letters++;
+            if ("aeiouy".indexOf(c) >= 0) {
+                vowels++;
+                run = 0;
+            } else {
+                longestRun = Math.max(longestRun, ++run);
+            }
+        }
+        // Five consonants in a row: Polish "strz" (4) stays fine, "xqzkp" does not.
+        return letters >= 6 && (longestRun >= 5 || (double) vowels / letters < 0.15);
+    }
+
+    private static boolean sharesAffix(final String a, final String b) {
+        final String x = a.toLowerCase(Locale.ROOT);
+        final String y = b.toLowerCase(Locale.ROOT);
+        if (x.length() < AFFIX || y.length() < AFFIX) {
+            return false;
+        }
+        return x.regionMatches(0, y, 0, AFFIX) || x.regionMatches(x.length() - AFFIX, y, y.length() - AFFIX, AFFIX);
+    }
+}
