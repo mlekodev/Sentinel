@@ -31,7 +31,8 @@ import java.util.UUID;
  * <p>Every player has a ring buffer of per-tick deltas (x, y, z, yaw, pitch). To check a suspect, its most recent
  * window is compared with every other player's history shifted by 0 to {@code maxLagTicks} ticks, using the mean
  * Pearson correlation over the channels that actually change. Players standing still are never compared, because
- * two idle players would trivially look alike.
+ * two idle players would trivially look alike, and the rotation must change too, so players pushed by the same water
+ * stream or piston never match.
  *
  * <p>One comparison costs about {@code (maxLag + 1) * window * 5} operations, so callers should scan fresh or
  * suspicious players every few seconds off the main thread rather than every pair on every tick.
@@ -126,6 +127,7 @@ public final class MovementReplayDetector {
     private double similarity(final History a, final History b, final int lag) {
         double total = 0;
         int active = 0;
+        boolean rotation = false;
         for (int c = 0; c < CHANNELS; c++) {
             double sumX = 0;
             double sumY = 0;
@@ -150,8 +152,11 @@ public final class MovementReplayDetector {
             }
             total += cov / Math.sqrt(varX * varY);
             active++;
+            rotation |= c >= 3;
         }
-        return active >= MIN_ACTIVE_CHANNELS ? total / active : -1;
+        // Water streams, pistons and vehicles move players identically without turning them; a replay bot
+        // repeats the recorded rotation too, so at least one rotation channel must vary.
+        return active >= MIN_ACTIVE_CHANNELS && rotation ? total / active : -1;
     }
 
     /** Fixed-size ring buffer of samples; index 0 is the most recent tick. */

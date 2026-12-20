@@ -185,7 +185,8 @@ public final class DetectionListener implements Listener {
         for (final Player player : Bukkit.getOnlinePlayers()) {
             final Location now = player.getLocation();
             final Location before = this.lastLocation.put(player.getUniqueId(), now);
-            if (before == null || before.getWorld() != now.getWorld()) {
+            // Vehicles carry several players along the same path; their movement is not their own.
+            if (before == null || before.getWorld() != now.getWorld() || player.isInsideVehicle()) {
                 samples.add(new Sample(player.getUniqueId(), 0, 0, 0, 0, 0));
                 continue;
             }
@@ -217,15 +218,22 @@ public final class DetectionListener implements Listener {
                 if (this.movementFlagged.contains(suspect)) {
                     continue;
                 }
-                for (final MovementReplayDetector.Match match : this.movement.findLeaders(suspect)) {
-                    this.movementFlagged.add(suspect);
-                    flag(
-                            suspect,
-                            BotDetectedEvent.Stage.MOVEMENT,
-                            String.format(Locale.ROOT, "movement-replay(%d ticks)", match.lagTicks()),
-                            match.correlation());
-                    break;
-                }
+                // Followers of one leader match each other at lag 0; report the earliest (largest lag) source.
+                this.movement.findLeaders(suspect).stream()
+                        .max(java.util.Comparator.comparingInt(MovementReplayDetector.Match::lagTicks))
+                        .ifPresent(match -> {
+                            this.movementFlagged.add(suspect);
+                            final Player leader = Bukkit.getPlayer(match.leader());
+                            flag(
+                                    suspect,
+                                    BotDetectedEvent.Stage.MOVEMENT,
+                                    String.format(
+                                            Locale.ROOT,
+                                            "movement-replay(%s, %d ticks)",
+                                            leader != null ? leader.getName() : "?",
+                                            match.lagTicks()),
+                                    match.correlation());
+                        });
             }
         });
     }

@@ -112,6 +112,21 @@ class MovementReplayDetectorTest {
     }
 
     @Test
+    void playersPushedTogetherWithoutTurningNeverMatch() {
+        final UUID a = UUID.randomUUID();
+        final UUID b = UUID.randomUUID();
+        final SplittableRandom random = new SplittableRandom(5);
+        for (int t = 0; t < 400; t++) {
+            // An AFK water elevator: both drift the same way, nobody turns their head.
+            final double dx = Math.sin(t / 7.0) * 0.1 + random.nextGaussian() * 0.01;
+            final double dy = 0.2 + random.nextGaussian() * 0.02;
+            feed(a, new double[] {dx, dy, 0.05, 0, 0});
+            feed(b, new double[] {dx, dy, 0.05, 0, 0});
+        }
+        assertThat(detector.findLeaders(b)).isEmpty();
+    }
+
+    @Test
     void delaysBeyondTheSearchRangeAreMissed() {
         final UUID leader = UUID.randomUUID();
         final UUID bot = UUID.randomUUID();
