@@ -28,7 +28,9 @@ import com.github.retrooper.packetevents.protocol.world.Difficulty;
 import com.github.retrooper.packetevents.protocol.world.dimension.DimensionTypeRef;
 import com.github.retrooper.packetevents.resources.ResourceLocation;
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientKeepAlive;
+import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPong;
+import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientSelectKnownPacks;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerKeepAlive;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerPing;
@@ -44,6 +46,7 @@ import io.github.mlekodev.sentinel.api.risk.RiskScore;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.limbo.BubblePort;
 import io.github.mlekodev.sentinel.common.limbo.CheckRunner;
+import io.github.mlekodev.sentinel.common.limbo.ConfigurationFingerprint;
 import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble;
 import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.ClientPacket;
 import io.github.mlekodev.sentinel.common.limbo.ReconfigurationBubble.Decision;
@@ -54,6 +57,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.UUID;
@@ -81,6 +85,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
     private final Channel channel;
     private final Duration timeout;
     private final ReconfigurationBubble<LimboPacket> bubble = new ReconfigurationBubble<>(this);
+    private final ConfigurationFingerprint fingerprint = new ConfigurationFingerprint();
 
     private boolean done;
     private boolean inPlay;
@@ -113,6 +118,9 @@ final class LimboSession implements BubblePort<LimboPacket> {
         if (type == PacketType.Configuration.Server.REGISTRY_DATA) {
             recordDimensions(event);
         }
+        if (type == PacketType.Configuration.Server.SELECT_KNOWN_PACKS && this.bubble.phase() == Phase.CONFIGURING) {
+            this.fingerprint.onKnownPacksRequested();
+        }
         final ServerPacket kind = classify(type);
         if (kind == ServerPacket.FINISH_CONFIGURATION) {
             // PacketEvents already moved its encoder to PLAY, but the server stays in configuration
@@ -133,6 +141,9 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     void onClientPacket(final PacketReceiveEvent event) {
         final Phase before = this.bubble.phase();
+        if (before == Phase.CONFIGURING) {
+            observeConfiguration(event);
+        }
         final Decision decision = this.bubble.onClientPacket(classify(event.getPacketType()), LimboPacket.Marker.NONE);
         switch (decision) {
             case DROP -> event.setCancelled(true);
@@ -205,9 +216,16 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         stopTicking();
         final CheckRunner.Outcome outcome = runner.outcome();
-        this.risk = outcome.risk();
-        final boolean passed = !outcome.risk().atLeast(this.plugin.sentinelConfig().limbo.rejectThreshold);
-        this.bubble.complete(passed, outcome.reason());
+        final ConfigurationFingerprint.Evaluation printed = evaluateFingerprint();
+        this.risk = outcome.risk().combine(printed.risk());
+
+        final List<String> reasons = new ArrayList<>();
+        if (!outcome.reason().equals("passed")) {
+            reasons.add(outcome.reason());
+        }
+        reasons.addAll(printed.reasons());
+        final boolean passed = !this.risk.atLeast(this.plugin.sentinelConfig().limbo.rejectThreshold);
+        this.bubble.complete(passed, reasons.isEmpty() ? "passed" : String.join(",", reasons));
     }
 
     private void expire() {
@@ -343,6 +361,31 @@ final class LimboSession implements BubblePort<LimboPacket> {
     }
 
     // ---- helpers ------------------------------------------------------------------------------
+
+    /** Collects the passive configuration signals the client sends before the limbo starts. */
+    private void observeConfiguration(final PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Configuration.Client.PLUGIN_MESSAGE) {
+            final WrapperConfigClientPluginMessage message = new WrapperConfigClientPluginMessage(event);
+            if ("minecraft:brand".equals(message.getChannelName())) {
+                final String brand = ConfigurationFingerprint.decodeBrand(message.getData());
+                if (brand != null) {
+                    this.fingerprint.onBrand(brand);
+                }
+            }
+        } else if (event.getPacketType() == PacketType.Configuration.Client.SELECT_KNOWN_PACKS) {
+            this.fingerprint.onKnownPacks(new WrapperConfigClientSelectKnownPacks(event)
+                    .getKnownPacks().stream()
+                            .map(pack -> pack.getNamespace() + ':' + pack.getId())
+                            .toList());
+        }
+    }
+
+    private ConfigurationFingerprint.Evaluation evaluateFingerprint() {
+        if (this.plugin.sentinelConfig().limbo.disabledChecks.contains(ConfigurationFingerprint.ID)) {
+            return ConfigurationFingerprint.Evaluation.NONE;
+        }
+        return this.fingerprint.evaluate(this.user.getClientVersion().getProtocolVersion());
+    }
 
     private void recordDimensions(final PacketSendEvent event) {
         final WrapperConfigServerRegistryData data = new WrapperConfigServerRegistryData(event);
