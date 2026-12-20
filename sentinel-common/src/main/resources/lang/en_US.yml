@@ -11,7 +11,7 @@ captcha:
     task:
       all: "<text><hint>Type <primary>all</primary> of them in chat, <primary><order></primary>.</text>"
       color: "<text><hint>Type only the <primary><ink></primary> ones in chat, <primary><order></primary>.</text>"
-      not-color: "<text><hint>Type all of them in chat, but <primary>skip the <ink></primary> ones</primary>. Go <primary><order></primary>.</text>"
+      not-color: "<text><hint>Type all of them in chat, but <primary>skip the <ink> ones</primary>. Go <primary><order></primary>.</text>"
       digits: "<text><hint>Type only the <primary>numbers</primary> in chat, <primary><order></primary>.</text>"
       letters: "<text><hint>Type only the <primary>letters</primary> in chat, <primary><order></primary>.</text>"
       odd: "<text><hint>Type the <primary>1st, 3rd, 5th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
