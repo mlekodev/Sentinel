@@ -1,0 +1,15 @@
+{
+  "name": "sentinel-test-bots",
+  "private": true,
+  "description": "Local test clients for exercising Sentinel against a development server.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "join": "node bot.js join",
+    "flood": "node bot.js flood",
+    "chat": "node bot.js chat"
+  },
+  "dependencies": {
+    "mineflayer": "4.39.1"
+  }
+}

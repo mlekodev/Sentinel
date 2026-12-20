@@ -24,3 +24,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Node (tools/test-bots)
+node_modules/
