@@ -1,0 +1,55 @@
+# Sentinel — polski (pl_PL). Klucze muszą odpowiadać plikowi en_US.yml.
+
+prefix: "<wordmark> <deep>»</deep> "
+
+limbo:
+  verifying: "<muted>Weryfikujemy Twoje połączenie, nie ruszaj się...</muted>"
+  passed: "<success>Zweryfikowano.</success> <text>Witaj!</text>"
+
+captcha:
+  prompt:
+    glyphs: "<text>Wpisz <primary>znaki</primary> widoczne na mapie.</text>"
+    counting: "<text>Ile widzisz <primary><shape></primary>? Wpisz liczbę.</text>"
+    rotation: "<text>Który kształt stoi <primary>prosto</primary>? Wpisz jego numer.</text>"
+    temporal: "<text>Obserwuj mapę i wpisz <primary>znaki</primary>, które się pojawią.</text>"
+  attempts-left: "<muted>Zła odpowiedź. Pozostało prób: <primary><attempts></primary>.</muted>"
+
+disconnect:
+  failed:
+    - "<wordmark>"
+    - ""
+    - "<text>Nie udało się zweryfikować Twojego połączenia.</text>"
+    - "<muted>Wejdź ponownie. Jeśli problem się powtarza, skontaktuj się z administracją.</muted>"
+  network:
+    - "<wordmark>"
+    - ""
+    - "<text>Połączenia z sieci typu <primary><category></primary> są niedozwolone.</text>"
+    - "<muted>Wyłącz VPN lub proxy i spróbuj ponownie.</muted>"
+  rate-limited:
+    - "<wordmark>"
+    - ""
+    - "<text>Zbyt wiele prób połączenia.</text>"
+    - "<muted>Odczekaj <primary><seconds>s</primary> przed ponownym wejściem.</muted>"
+  bot:
+    - "<wordmark>"
+    - ""
+    - "<text>Wykryto zautomatyzowane zachowanie.</text>"
+
+command:
+  no-permission: "<prefix><primary>Nie masz do tego uprawnień.</primary>"
+  reloaded: "<prefix><text>Konfiguracja przeładowana w <primary><ms> ms</primary>.</text>"
+  attack:
+    enabled: "<prefix><text>Tryb ataku <primary>włączony</primary>.</text>"
+    disabled: "<prefix><text>Tryb ataku <success>wyłączony</success>.</text>"
+  verify: "<prefix><text>Oznaczono <primary><player></primary> jako zweryfikowanego.</text>"
+  lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
+  status:
+    - "<prefix><text>Status</text>"
+    - "  <muted>Tryb ataku</muted> <primary><attack></primary>"
+    - "  <muted>Zweryfikowani / zablokowani (ostatnia minuta)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
+    - "  <muted>W limbo</muted> <primary><limbo></primary>"
+
+alert:
+  bot: "<prefix><muted>[<stage>]</muted> <primary><player></primary> <text><reason></text> <muted>(<risk>)</muted>"
+  attack-started: "<prefix><primary>Wykryto atak.</primary> <text>Włączono tryb wzmocniony.</text>"
+  attack-ended: "<prefix><success>Atak zakończony.</success> <text>Powrót do normalnego trybu.</text>"

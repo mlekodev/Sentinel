@@ -1,0 +1,56 @@
+# Sentinel — English (en_US). This file is the reference: every key must exist here.
+# Colours: <primary> <accent> <deep> <text> <muted> <success>. <prefix> renders the wordmark.
+
+prefix: "<wordmark> <deep>»</deep> "
+
+limbo:
+  verifying: "<muted>Verifying your connection, hold still...</muted>"
+  passed: "<success>Verified.</success> <text>Welcome!</text>"
+
+captcha:
+  prompt:
+    glyphs: "<text>Type the <primary>characters</primary> shown on the map.</text>"
+    counting: "<text>How many <primary><shape></primary> do you see? Type the number.</text>"
+    rotation: "<text>Which shape is <primary>upright</primary>? Type its number.</text>"
+    temporal: "<text>Watch the map and type the <primary>characters</primary> that appear.</text>"
+  attempts-left: "<muted>Wrong answer. <primary><attempts></primary> attempt(s) left.</muted>"
+
+disconnect:
+  failed:
+    - "<wordmark>"
+    - ""
+    - "<text>We could not verify your connection.</text>"
+    - "<muted>Please rejoin. If this keeps happening, contact the server staff.</muted>"
+  network:
+    - "<wordmark>"
+    - ""
+    - "<text>Connections from <primary><category></primary> networks are not allowed.</text>"
+    - "<muted>Disable your VPN or proxy and try again.</muted>"
+  rate-limited:
+    - "<wordmark>"
+    - ""
+    - "<text>Too many connection attempts.</text>"
+    - "<muted>Wait <primary><seconds>s</primary> before rejoining.</muted>"
+  bot:
+    - "<wordmark>"
+    - ""
+    - "<text>Automated behaviour detected.</text>"
+
+command:
+  no-permission: "<prefix><primary>You don't have permission to do that.</primary>"
+  reloaded: "<prefix><text>Configuration reloaded in <primary><ms> ms</primary>.</text>"
+  attack:
+    enabled: "<prefix><text>Attack mode <primary>enabled</primary>.</text>"
+    disabled: "<prefix><text>Attack mode <success>disabled</success>.</text>"
+  verify: "<prefix><text>Marked <primary><player></primary> as verified.</text>"
+  lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
+  status:
+    - "<prefix><text>Status</text>"
+    - "  <muted>Attack mode</muted> <primary><attack></primary>"
+    - "  <muted>Verified / blocked (last minute)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
+    - "  <muted>In limbo</muted> <primary><limbo></primary>"
+
+alert:
+  bot: "<prefix><muted>[<stage>]</muted> <primary><player></primary> <text><reason></text> <muted>(<risk>)</muted>"
+  attack-started: "<prefix><primary>Attack detected.</primary> <text>Hardened mode enabled.</text>"
+  attack-ended: "<prefix><success>Attack ended.</success> <text>Back to normal.</text>"
