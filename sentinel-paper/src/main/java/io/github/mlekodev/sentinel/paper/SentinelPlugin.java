@@ -164,10 +164,30 @@ public final class SentinelPlugin extends JavaPlugin {
                 }
             }
         }
-        // Always keep the bundled reference language, even if the operator deleted its file.
-        if (!languages.containsKey(Translator.FALLBACK)) {
-            try (InputStream in = getResource("lang/" + Translator.FALLBACK + ".yml")) {
-                languages.put(Translator.FALLBACK, LanguageLoader.load(Translator.FALLBACK, in));
+        // Files on disk are written once and never overwritten, so keys added by a plugin update would be
+        // missing there. Fill every gap from the bundled copy; keys the operator edited keep their wording.
+        for (final String tag : BUNDLED_LANGUAGES) {
+            try (InputStream in = getResource("lang/" + tag + ".yml")) {
+                if (in == null) {
+                    continue;
+                }
+                final Language bundled = LanguageLoader.load(tag, in);
+                final Language onDisk = languages.get(tag);
+                if (onDisk == null) {
+                    languages.put(tag, bundled);
+                    continue;
+                }
+                final long missing = bundled.messages().keySet().stream()
+                        .filter(key -> !onDisk.messages().containsKey(key))
+                        .count();
+                if (missing > 0) {
+                    getSLF4JLogger()
+                            .info(
+                                    "lang/{}.yml lacks {} message(s) from this version; using the bundled text",
+                                    tag,
+                                    missing);
+                }
+                languages.put(tag, onDisk.withDefaults(bundled));
             }
         }
         return new Translator(languages);

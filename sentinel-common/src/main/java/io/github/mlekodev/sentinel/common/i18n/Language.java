@@ -37,4 +37,14 @@ public record Language(String tag, Map<String, String> messages) {
     public Optional<String> get(final String key) {
         return Optional.ofNullable(this.messages.get(key));
     }
+
+    /**
+     * Returns this language with every key it lacks taken from {@code defaults}. Keys present here always win,
+     * so an operator's edited file keeps its wording while keys added by a plugin update still resolve.
+     */
+    public Language withDefaults(final Language defaults) {
+        final java.util.Map<String, String> merged = new java.util.HashMap<>(defaults.messages());
+        merged.putAll(this.messages);
+        return new Language(this.tag, merged);
+    }
 }
