@@ -148,11 +148,17 @@ public final class SentinelConfig {
         public Movement movement = new Movement();
         public Nicknames nicknames = new Nicknames();
 
-        @Comment("Risk at or above which a player is alerted to staff.")
-        public double alertThreshold = 0.6;
+        @Comment("Risk at or above which a player counts as a bot and is banned.\n"
+                + "A chat wave, a copied movement stream or a series of generated names all reach it;\n"
+                + "one odd-looking name alone does not.")
+        public double banThreshold = 0.6;
 
-        @Comment("Risk at or above which a player is kicked.")
-        public double kickThreshold = 0.9;
+        @Comment("Ban length in minutes. 0 bans forever.")
+        public int banMinutes = 0;
+
+        @Comment("Also ban the bot's IP address. Local and private addresses (127.x, 192.168.x, 10.x)\n"
+                + "are never IP-banned, so one bot behind a shared network cannot lock everyone out.")
+        public boolean banIp = true;
     }
 
     @ConfigSerializable

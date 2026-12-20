@@ -56,8 +56,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Only fresh players (online for less than {@link #FRESH}) are judged, because bot waves join and act at once.
  * The main thread only collects movement deltas; recording and the expensive replay search run on one background
- * thread. Every finding fires {@link BotDetectedEvent} (asynchronously, as the event requires), alerts staff at the
- * alert threshold and kicks at the kick threshold.
+ * thread. Every finding at the ban threshold fires {@link BotDetectedEvent} (asynchronously, as the event
+ * requires) and bans the bot.
  */
 public final class DetectionListener implements Listener {
 
@@ -81,6 +81,8 @@ public final class DetectionListener implements Listener {
     private final Map<UUID, Location> lastLocation = new HashMap<>();
     /** Players already flagged for movement, so a copy is reported once. Worker thread only. */
     private final Set<UUID> movementFlagged = new java.util.HashSet<>();
+    /** Players already banned in this session. Main thread only. */
+    private final Set<UUID> banned = new java.util.HashSet<>();
 
     private @Nullable BukkitTask ticker;
     private @Nullable BukkitTask scanner;
@@ -240,9 +242,13 @@ public final class DetectionListener implements Listener {
 
     // ---- reaction -----------------------------------------------------------------------------
 
-    /** Fires the event and alert off the main thread, then kicks on the main thread above the kick threshold. */
+    /**
+     * Treats a finding at or above the ban threshold as a bot: fires {@link BotDetectedEvent} off the main thread,
+     * then bans the account (and, unless it is a local or private address, the IP) on the main thread and tells
+     * staff. Findings below the threshold are ignored.
+     */
     private void flag(final UUID id, final BotDetectedEvent.Stage stage, final String reason, final double risk) {
-        if (risk < this.config.alertThreshold) {
+        if (risk < this.config.banThreshold) {
             return;
         }
         Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> {
@@ -256,24 +262,40 @@ public final class DetectionListener implements Listener {
             if (event.isCancelled()) {
                 return;
             }
-            this.plugin
-                    .messages()
-                    .broadcast(
-                            "sentinel.alerts",
-                            "alert.bot",
-                            Placeholder.unparsed("stage", stage.name().toLowerCase(Locale.ROOT)),
-                            Placeholder.unparsed("player", player.getName()),
-                            Placeholder.unparsed("reason", reason),
-                            Placeholder.unparsed("risk", String.format(Locale.ROOT, "%.2f", risk)));
-            if (risk >= this.config.kickThreshold) {
-                Bukkit.getScheduler().runTask(this.plugin, () -> {
-                    if (player.isOnline()) {
-                        this.plugin.statistics().recordBlocked();
-                        player.kick(this.plugin.messages().render(player, "disconnect.bot"));
-                    }
-                });
-            }
+            Bukkit.getScheduler().runTask(this.plugin, () -> ban(player, address.getAddress(), stage, reason, risk));
         });
+    }
+
+    /** Main thread: bans a detected bot once, even when several detectors flag it at the same time. */
+    private void ban(
+            final Player player,
+            final java.net.InetAddress address,
+            final BotDetectedEvent.Stage stage,
+            final String reason,
+            final double risk) {
+        if (!player.isOnline() || !this.banned.add(player.getUniqueId())) {
+            return;
+        }
+        final java.time.Duration length =
+                this.config.banMinutes > 0 ? java.time.Duration.ofMinutes(this.config.banMinutes) : null;
+        final String source = "Sentinel (" + stage.name().toLowerCase(Locale.ROOT) + ": " + reason + ")";
+        final String message = PlainTextComponentSerializer.plainText()
+                .serialize(this.plugin.messages().render(player, "disconnect.bot"));
+        this.plugin.statistics().recordBlocked();
+        if (this.config.banIp && !io.github.mlekodev.sentinel.common.limiter.Throttle.isExempt(address)) {
+            player.banIp(message, length, source, false);
+        }
+        player.ban(message, length, source, false);
+        player.kick(this.plugin.messages().render(player, "disconnect.bot"));
+        this.plugin
+                .messages()
+                .broadcast(
+                        "sentinel.alerts",
+                        "alert.bot",
+                        Placeholder.unparsed("stage", stage.name().toLowerCase(Locale.ROOT)),
+                        Placeholder.unparsed("player", player.getName()),
+                        Placeholder.unparsed("reason", reason),
+                        Placeholder.unparsed("risk", String.format(Locale.ROOT, "%.2f", risk)));
     }
 
     private boolean isFresh(final UUID id) {

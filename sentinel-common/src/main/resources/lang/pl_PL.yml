@@ -90,7 +90,7 @@ command:
     - "  <muted>W limbo</muted> <primary><limbo></primary>"
 
 alert:
-  bot: "<prefix><muted>[<stage>]</muted> <primary><player></primary> <text><reason></text> <muted>(<risk>)</muted>"
+  bot: "<prefix><primary>Zbanowano</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
   attack-started: "<prefix><primary>Wykryto atak.</primary> <text>Włączono tryb wzmocniony.</text>"
   attack-ended: "<prefix><success>Atak zakończony.</success> <text>Powrót do normalnego trybu.</text>"
 

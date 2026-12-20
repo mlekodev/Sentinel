@@ -91,7 +91,7 @@ command:
     - "  <muted>In limbo</muted> <primary><limbo></primary>"
 
 alert:
-  bot: "<prefix><muted>[<stage>]</muted> <primary><player></primary> <text><reason></text> <muted>(<risk>)</muted>"
+  bot: "<prefix><primary>Banned</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
   attack-started: "<prefix><primary>Attack detected.</primary> <text>Hardened mode enabled.</text>"
   attack-ended: "<prefix><success>Attack ended.</success> <text>Back to normal.</text>"
 
