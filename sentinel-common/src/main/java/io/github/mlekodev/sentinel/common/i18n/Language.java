@@ -38,13 +38,47 @@ public record Language(String tag, Map<String, String> messages) {
         return Optional.ofNullable(this.messages.get(key));
     }
 
+    /** Theme and formatting tags; every other {@code <tag>} in a template is a placeholder. */
+    private static final java.util.Set<String> STYLE_TAGS =
+            java.util.Set.of("primary", "accent", "deep", "text", "muted", "success", "wordmark", "prefix", "bold");
+
+    private static final java.util.regex.Pattern TAG = java.util.regex.Pattern.compile("<([a-z][a-z-]*)>");
+
+    /** Returns the placeholder tags a template uses, ignoring theme and formatting tags. */
+    public static java.util.Set<String> placeholders(final String template) {
+        final java.util.Set<String> found = new java.util.TreeSet<>();
+        final java.util.regex.Matcher matcher = TAG.matcher(template);
+        while (matcher.find()) {
+            if (!STYLE_TAGS.contains(matcher.group(1))) {
+                found.add(matcher.group(1));
+            }
+        }
+        return found;
+    }
+
     /**
-     * Returns this language with every key it lacks taken from {@code defaults}. Keys present here always win,
-     * so an operator's edited file keeps its wording while keys added by a plugin update still resolve.
+     * Returns this language completed from {@code defaults}: keys it lacks are added, and keys whose placeholders
+     * no longer match the bundled text are replaced, because an old template would show raw tags such as
+     * {@code <shape>} in chat. Every other key keeps the operator's wording.
      */
     public Language withDefaults(final Language defaults) {
         final java.util.Map<String, String> merged = new java.util.HashMap<>(defaults.messages());
-        merged.putAll(this.messages);
+        this.messages.forEach((key, value) -> {
+            final String reference = defaults.messages().get(key);
+            if (reference == null || placeholders(reference).equals(placeholders(value))) {
+                merged.put(key, value);
+            }
+        });
         return new Language(this.tag, merged);
+    }
+
+    /** Counts keys present here and in {@code defaults} whose placeholders differ. */
+    public long outdatedKeys(final Language defaults) {
+        return this.messages.entrySet().stream()
+                .filter(entry -> {
+                    final String reference = defaults.messages().get(entry.getKey());
+                    return reference != null && !placeholders(reference).equals(placeholders(entry.getValue()));
+                })
+                .count();
     }
 }

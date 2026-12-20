@@ -198,12 +198,14 @@ public final class SentinelPlugin extends JavaPlugin {
                 final long missing = bundled.messages().keySet().stream()
                         .filter(key -> !onDisk.messages().containsKey(key))
                         .count();
-                if (missing > 0) {
+                final long outdated = onDisk.outdatedKeys(bundled);
+                if (missing > 0 || outdated > 0) {
                     getSLF4JLogger()
                             .info(
-                                    "lang/{}.yml lacks {} message(s) from this version; using the bundled text",
+                                    "lang/{}.yml: {} message(s) missing and {} outdated; using the bundled text for them",
                                     tag,
-                                    missing);
+                                    missing,
+                                    outdated);
                 }
                 languages.put(tag, onDisk.withDefaults(bundled));
             }
