@@ -196,7 +196,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         return out;
     }
 
-    private static float[] randomCurve(final RandomGenerator random) {
+    static float[] randomCurve(final RandomGenerator random) {
         final int points = 12;
         final float[] curve = new float[points * 2];
         final float y0 = 20 + (float) random.nextDouble() * 88;
@@ -210,7 +210,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         return curve;
     }
 
-    private static void speckle(
+    static void speckle(
             final MapCanvas canvas, final byte background, final RandomGenerator random, final double difficulty) {
         // Neighbouring shades of the background colour: visible texture, no contrast against the text.
         final int base = (background & 0xFF) & ~3;
@@ -224,7 +224,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         }
     }
 
-    private static byte readableInk(final StyleProfile profile, final byte background, final RandomGenerator random) {
+    static byte readableInk(final StyleProfile profile, final byte background, final RandomGenerator random) {
         final List<Byte> readable = new ArrayList<>();
         for (final byte ink : profile.inks()) {
             if (StyleProfile.readable(ink, background)) {
@@ -238,7 +238,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         return StyleProfile.luminance(background) < 128 ? (byte) 34 : (byte) 119;
     }
 
-    private static byte pick(final List<Byte> options, final RandomGenerator random) {
+    static byte pick(final List<Byte> options, final RandomGenerator random) {
         return options.get(random.nextInt(options.size()));
     }
 
