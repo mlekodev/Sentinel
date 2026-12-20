@@ -6,11 +6,16 @@ description: Modern antibot for Paper — virtual limbo, ML-resistant captcha, n
 authors: [mlekodev]
 website: https://github.com/mlekodev/Sentinel
 
+# The bundled PacketEvents talks to ViaVersion when it is installed, so its classes must be visible to Sentinel.
 dependencies:
   server:
-    packetevents:
+    ViaVersion:
       load: BEFORE
-      required: true
+      required: false
+      join-classpath: true
+    ViaBackwards:
+      load: BEFORE
+      required: false
       join-classpath: true
 
 permissions:

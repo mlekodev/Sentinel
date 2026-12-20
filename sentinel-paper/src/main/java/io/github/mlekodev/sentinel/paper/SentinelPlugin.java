@@ -19,6 +19,7 @@ package io.github.mlekodev.sentinel.paper;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
+import com.github.retrooper.packetevents.settings.PacketEventsSettings;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
 import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
 import io.github.mlekodev.sentinel.common.captcha.CountingCaptcha;
@@ -48,6 +49,7 @@ import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
 import io.github.mlekodev.sentinel.paper.network.NetworkService;
+import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.io.InputStream;
@@ -82,7 +84,15 @@ public final class SentinelPlugin extends JavaPlugin {
     private AttackMonitor attackMonitor;
 
     @Override
+    public void onLoad() {
+        // PacketEvents is bundled (relocated) inside Sentinel, so Sentinel starts it itself.
+        PacketEvents.setAPI(SpigotPacketEventsBuilder.build(this, new PacketEventsSettings().checkForUpdates(false)));
+        PacketEvents.getAPI().load();
+    }
+
+    @Override
     public void onEnable() {
+        PacketEvents.getAPI().init();
         try {
             this.config = ConfigLoader.load(dataPath().resolve("config.yml"));
             this.messages = new Messages(loadTranslator(), this.config.defaultLanguage, this.config.usePlayerLanguage);
@@ -118,7 +128,6 @@ public final class SentinelPlugin extends JavaPlugin {
         this.attackMonitor = new AttackMonitor(this);
         this.attackMonitor.start();
 
-        // PacketEvents is a separate plugin (see paper-plugin.yml); it is loaded and initialised by then.
         this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this));
 
         getLifecycleManager()
@@ -130,6 +139,9 @@ public final class SentinelPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (PacketEvents.getAPI() != null) {
+            PacketEvents.getAPI().terminate();
+        }
         if (this.detection != null) {
             this.detection.stop();
         }

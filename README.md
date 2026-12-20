@@ -47,10 +47,10 @@ Most antibots kick bots after they join. Sentinel stops them **before the server
 ## Quick start
 
 > [!IMPORTANT]
-> Sentinel needs **Paper 1.20.6+**, **Java 21** and **[PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+** installed as a separate plugin.
+> Sentinel needs **Paper 1.20.6+** and **Java 21**. Nothing else to install: PacketEvents is built in.
 
 1. Download `Sentinel-<version>.jar` from **[Releases](https://github.com/mlekodev/Sentinel/releases)**.
-2. Drop it and PacketEvents into `plugins/`.
+2. Drop it into `plugins/`.
 3. Start the server. Done.
 
 The defaults are the strictest settings that still let real players in: every join goes through the limbo and a captcha, and every detected bot is banned (account and IP).
@@ -89,7 +89,7 @@ cd Sentinel
 ./gradlew build
 ```
 
-The jar is written to `sentinel-paper/build/libs/Sentinel-<version>.jar`. `./gradlew :sentinel-paper:runServer` starts a local Paper test server with Sentinel, PacketEvents and ViaVersion. Bots for local load and detection tests live in [`tools/test-bots`](tools/test-bots).
+The jar is written to `sentinel-paper/build/libs/Sentinel-<version>.jar`. `./gradlew :sentinel-paper:runServer` starts a local Paper test server with Sentinel and ViaVersion. Bots for local load and detection tests live in [`tools/test-bots`](tools/test-bots).
 
 | Module | Contents |
 |---|---|

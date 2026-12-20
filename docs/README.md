@@ -17,7 +17,7 @@ Everything you need to install, configure and understand Sentinel.
 > [!NOTE]
 > Sentinel works out of the box. The defaults are the strictest settings that still let real players in, so most servers never need to change anything.
 
-1. Install **Paper 1.20.6+**, **Java 21** and **[PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+**.
+1. Run **Paper 1.20.6+** on **Java 21**. Nothing else is needed; PacketEvents is built into Sentinel.
 2. Put `Sentinel-<version>.jar` into `plugins/` and start the server.
 3. Read [Configuration](configuration.md) only if you run behind a proxy or want to tune something.
 
