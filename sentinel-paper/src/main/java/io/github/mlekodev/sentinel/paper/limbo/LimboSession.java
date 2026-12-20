@@ -31,6 +31,7 @@ import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperCon
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPong;
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientSelectKnownPacks;
+import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientSettings;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerKeepAlive;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerPing;
@@ -40,9 +41,11 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCo
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerJoinGame;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerPositionAndLook;
+import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
 import io.github.mlekodev.sentinel.api.check.Check;
 import io.github.mlekodev.sentinel.api.event.PlayerVerifiedEvent;
 import io.github.mlekodev.sentinel.api.risk.RiskScore;
+import io.github.mlekodev.sentinel.common.captcha.CaptchaPolicy;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.limbo.BubblePort;
 import io.github.mlekodev.sentinel.common.limbo.CheckRunner;
@@ -101,6 +104,8 @@ final class LimboSession implements BubblePort<LimboPacket> {
     private @Nullable CheckRunner checks;
     private @Nullable ScheduledFuture<?> deadline;
     private @Nullable ScheduledFuture<?> ticker;
+    private @Nullable CaptchaStage captcha;
+    private @Nullable String locale;
 
     LimboSession(final SentinelPlugin plugin, final User user, final Duration timeout, final boolean bypass) {
         this.plugin = plugin;
@@ -184,6 +189,10 @@ final class LimboSession implements BubblePort<LimboPacket> {
         if (runner == null || this.bubble.phase() != Phase.IN_LIMBO) {
             return;
         }
+        if (this.captcha != null) {
+            this.captcha.onPacket(event);
+            return;
+        }
         if (!this.spawnConfirmed && event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM) {
             if (new WrapperPlayClientTeleportConfirm(event).getTeleportId() == this.spawnTeleportId) {
                 this.spawnConfirmed = true;
@@ -211,6 +220,9 @@ final class LimboSession implements BubblePort<LimboPacket> {
     /** Completes the limbo once every check finished and the client has left the loading screen. */
     private void settle() {
         final CheckRunner runner = this.checks;
+        if (this.captcha != null) {
+            return;
+        }
         if (runner == null || !runner.finished() || !this.spawnConfirmed || this.bubble.phase() != Phase.IN_LIMBO) {
             return;
         }
@@ -225,7 +237,11 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         reasons.addAll(printed.reasons());
         final boolean passed = !this.risk.atLeast(this.plugin.sentinelConfig().limbo.rejectThreshold);
-        this.bubble.complete(passed, reasons.isEmpty() ? "passed" : String.join(",", reasons));
+        final String reason = reasons.isEmpty() ? "passed" : String.join(",", reasons);
+        if (passed && startCaptcha(reason)) {
+            return;
+        }
+        this.bubble.complete(passed, reason);
     }
 
     private void expire() {
@@ -234,7 +250,8 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         if (this.bubble.phase() == Phase.IN_LIMBO) {
             stopTicking();
-            this.bubble.complete(false, "timeout");
+            final boolean inCaptcha = stopCaptcha();
+            this.bubble.complete(false, inCaptcha ? "captcha-timeout" : "timeout");
         } else {
             this.bubble.reject("timeout");
         }
@@ -260,6 +277,71 @@ final class LimboSession implements BubblePort<LimboPacket> {
             Bukkit.getPluginManager()
                     .callEvent(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), this.risk));
         }
+    }
+
+    // ---- captcha ------------------------------------------------------------------------------
+
+    /** Starts the captcha stage when the policy requires one; returns whether it started. */
+    private boolean startCaptcha(final String reason) {
+        final SentinelConfig.Captcha config = this.plugin.sentinelConfig().captcha;
+        final boolean attack = this.plugin.attack().active();
+        if (!CaptchaPolicy.required(config, this.risk.value(), attack)) {
+            return false;
+        }
+        final List<CaptchaGenerator> generators = CaptchaStage.available(this.plugin);
+        if (generators.isEmpty()) {
+            this.plugin
+                    .getSLF4JLogger()
+                    .warn("Limbo: captcha required for {} but no captcha family is enabled", name());
+            return false;
+        }
+        if (this.deadline != null) {
+            this.deadline.cancel(false);
+        }
+        this.deadline =
+                this.channel.eventLoop().schedule(this::expire, Math.max(10, config.timeoutSeconds), TimeUnit.SECONDS);
+        final String language =
+                this.locale != null ? this.locale : this.plugin.messages().defaultLocale();
+        final String passedReason = reason.equals("passed") ? "captcha-solved" : reason + ",captcha-solved";
+        this.captcha = new CaptchaStage(
+                this.plugin,
+                this.user,
+                this.channel,
+                language,
+                CaptchaPolicy.difficulty(config, this.risk.value(), attack),
+                generators,
+                new CaptchaStage.Listener() {
+                    @Override
+                    public void solved() {
+                        LimboSession.this.captcha = null;
+                        LimboSession.this.bubble.complete(true, passedReason);
+                    }
+
+                    @Override
+                    public void failed(final String why) {
+                        LimboSession.this.captcha = null;
+                        LimboSession.this.bubble.complete(false, why);
+                    }
+
+                    @Override
+                    public void error(final RuntimeException error) {
+                        LimboSession.this.captcha = null;
+                        fail(error);
+                    }
+                });
+        this.captcha.start();
+        return true;
+    }
+
+    /** Stops a running captcha stage; returns whether one was running. */
+    private boolean stopCaptcha() {
+        final CaptchaStage stage = this.captcha;
+        if (stage == null) {
+            return false;
+        }
+        this.captcha = null;
+        stage.stop();
+        return true;
     }
 
     // ---- BubblePort ---------------------------------------------------------------------------
@@ -372,6 +454,8 @@ final class LimboSession implements BubblePort<LimboPacket> {
                     this.fingerprint.onBrand(brand);
                 }
             }
+        } else if (event.getPacketType() == PacketType.Configuration.Client.CLIENT_SETTINGS) {
+            this.locale = new WrapperConfigClientSettings(event).getLocale();
         } else if (event.getPacketType() == PacketType.Configuration.Client.SELECT_KNOWN_PACKS) {
             this.fingerprint.onKnownPacks(new WrapperConfigClientSelectKnownPacks(event)
                     .getKnownPacks().stream()
@@ -421,6 +505,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     private void cancelTimers() {
         stopTicking();
+        stopCaptcha();
         if (this.deadline != null) {
             this.deadline.cancel(false);
             this.deadline = null;

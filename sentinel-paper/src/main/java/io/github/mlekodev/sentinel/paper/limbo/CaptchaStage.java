@@ -1,0 +1,253 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.paper.limbo;
+
+import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
+import com.github.retrooper.packetevents.protocol.item.ItemStack;
+import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.player.User;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatMessage;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerHeldItemChange;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerKeepAlive;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMapData;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSystemChatMessage;
+import io.github.mlekodev.sentinel.api.captcha.CaptchaChallenge;
+import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
+import io.github.mlekodev.sentinel.api.captcha.CaptchaStyle;
+import io.github.mlekodev.sentinel.paper.SentinelPlugin;
+import io.netty.channel.Channel;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Shows a map captcha inside the limbo and checks the answers a player types in chat.
+ *
+ * <p>The map is put in the first hotbar slot; animated challenges are replayed frame by frame. Chat messages
+ * never reach the server. A wrong answer draws a completely new challenge, so retrying the same image is
+ * pointless. Challenges render off the network thread; everything else runs on the channel's event loop.
+ */
+final class CaptchaStage {
+
+    /** Receives the outcome; called on the event loop, at most once. */
+    interface Listener {
+        void solved();
+
+        void failed(String reason);
+
+        void error(RuntimeException error);
+    }
+
+    private static final SecureRandom SEEDS = new SecureRandom();
+
+    /** Index of the first hotbar slot in the player inventory container. */
+    private static final int HOTBAR_CONTAINER_SLOT = 36;
+
+    /** Keeps the client from timing out while the player reads the map. */
+    private static final long KEEP_ALIVE_MILLIS = 10_000;
+
+    private final SentinelPlugin plugin;
+    private final User user;
+    private final Channel channel;
+    private final String locale;
+    private final double difficulty;
+    private final List<CaptchaGenerator> generators;
+    private final Listener listener;
+    private final int mapId = SEEDS.nextInt(1, Integer.MAX_VALUE);
+
+    private int attemptsLeft;
+    private int generation;
+    private int frame;
+    private boolean finished;
+    private @Nullable CaptchaChallenge challenge;
+    private @Nullable ScheduledFuture<?> animation;
+    private @Nullable ScheduledFuture<?> keepAlive;
+
+    CaptchaStage(
+            final SentinelPlugin plugin,
+            final User user,
+            final Channel channel,
+            final String locale,
+            final double difficulty,
+            final List<CaptchaGenerator> generators,
+            final Listener listener) {
+        if (generators.isEmpty()) {
+            throw new IllegalArgumentException("no captcha generators");
+        }
+        this.plugin = plugin;
+        this.user = user;
+        this.channel = channel;
+        this.locale = locale;
+        this.difficulty = difficulty;
+        this.generators = List.copyOf(generators);
+        this.listener = listener;
+    }
+
+    /** Returns the registered generators of every family enabled in the config. */
+    static List<CaptchaGenerator> available(final SentinelPlugin plugin) {
+        final List<CaptchaGenerator> found = new ArrayList<>();
+        for (final String id : plugin.sentinelConfig().captcha.families) {
+            plugin.captchas().get(id).ifPresent(found::add);
+        }
+        return found;
+    }
+
+    void start() {
+        this.attemptsLeft = Math.max(1, this.plugin.sentinelConfig().captcha.attempts);
+        final ItemStack map = ItemStack.builder()
+                .type(ItemTypes.FILLED_MAP)
+                .amount(1)
+                .component(ComponentTypes.MAP_ID, this.mapId)
+                .build();
+        this.user.sendPacketSilently(new WrapperPlayServerSetSlot(0, 0, HOTBAR_CONTAINER_SLOT, map));
+        this.user.sendPacketSilently(new WrapperPlayServerHeldItemChange(0));
+        this.keepAlive = this.channel
+                .eventLoop()
+                .scheduleAtFixedRate(
+                        () -> this.user.sendPacketSilently(new WrapperPlayServerKeepAlive(SEEDS.nextLong())),
+                        KEEP_ALIVE_MILLIS,
+                        KEEP_ALIVE_MILLIS,
+                        TimeUnit.MILLISECONDS);
+        next();
+    }
+
+    /** Handles a play packet from the client; only chat messages matter. */
+    void onPacket(final PacketReceiveEvent event) {
+        if (event.getPacketType() == PacketType.Play.Client.CHAT_MESSAGE) {
+            answer(new WrapperPlayClientChatMessage(event).getMessage());
+        }
+    }
+
+    /** Stops animations and keep-alives; idempotent. */
+    void stop() {
+        this.finished = true;
+        stopAnimation();
+        if (this.keepAlive != null) {
+            this.keepAlive.cancel(false);
+            this.keepAlive = null;
+        }
+    }
+
+    private void answer(final String input) {
+        final CaptchaChallenge current = this.challenge;
+        if (this.finished || current == null) {
+            return;
+        }
+        if (current.matches(input)) {
+            stop();
+            this.listener.solved();
+            return;
+        }
+        if (--this.attemptsLeft <= 0) {
+            stop();
+            this.listener.failed("captcha-failed");
+            return;
+        }
+        chat(this.plugin
+                .messages()
+                .render(
+                        this.locale,
+                        "captcha.attempts-left",
+                        Placeholder.unparsed("attempts", String.valueOf(this.attemptsLeft))));
+        next();
+    }
+
+    private void next() {
+        stopAnimation();
+        this.challenge = null;
+        final int expected = ++this.generation;
+        final CaptchaGenerator generator = this.generators.get(SEEDS.nextInt(this.generators.size()));
+        final CaptchaStyle style = new CaptchaStyle(this.plugin.captchaSeed().current(), this.difficulty);
+        final long seed = SEEDS.nextLong();
+        CompletableFuture.supplyAsync(() -> generator.generate(style, new SplittableRandom(seed)))
+                .whenComplete((generated, error) -> this.channel.eventLoop().execute(() -> {
+                    if (this.finished || expected != this.generation) {
+                        return;
+                    }
+                    try {
+                        if (error != null) {
+                            throw new IllegalStateException("captcha generator " + generator.id() + " failed", error);
+                        }
+                        show(generated);
+                    } catch (final RuntimeException failure) {
+                        stop();
+                        this.listener.error(failure);
+                    }
+                }));
+    }
+
+    private void show(final CaptchaChallenge generated) {
+        this.challenge = generated;
+        this.frame = 0;
+        sendFrame(generated);
+        chat(prompt(generated));
+        if (generated.frames().size() > 1) {
+            final long period = generated.frameDelayTicks() * 50L;
+            this.animation =
+                    this.channel.eventLoop().scheduleAtFixedRate(this::advance, period, period, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void advance() {
+        final CaptchaChallenge current = this.challenge;
+        if (this.finished || current == null) {
+            return;
+        }
+        this.frame = (this.frame + 1) % current.frames().size();
+        sendFrame(current);
+    }
+
+    private void sendFrame(final CaptchaChallenge current) {
+        // Multi-canvas challenges are not produced yet; only the first canvas is shown.
+        final byte[] canvas = current.frames().get(this.frame).getFirst();
+        final int size = CaptchaChallenge.MAP_SIZE;
+        this.user.sendPacketSilently(
+                new WrapperPlayServerMapData(this.mapId, (byte) 0, false, true, List.of(), size, size, 0, 0, canvas));
+    }
+
+    private Component prompt(final CaptchaChallenge current) {
+        final List<TagResolver> resolvers = new ArrayList<>();
+        // Argument values are translation keys (for example a colour name) resolved in the player's language.
+        current.promptArgs()
+                .forEach((name, value) -> resolvers.add(
+                        Placeholder.component(name, this.plugin.messages().render(this.locale, value))));
+        return this.plugin.messages().render(this.locale, current.promptKey(), resolvers.toArray(TagResolver[]::new));
+    }
+
+    private void chat(final Component message) {
+        this.user.sendPacketSilently(new WrapperPlayServerSystemChatMessage(false, message));
+    }
+
+    private void stopAnimation() {
+        if (this.animation != null) {
+            this.animation.cancel(false);
+            this.animation = null;
+        }
+    }
+}

@@ -20,6 +20,9 @@ package io.github.mlekodev.sentinel.paper;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
+import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
+import io.github.mlekodev.sentinel.common.captcha.GlyphsCaptcha;
+import io.github.mlekodev.sentinel.common.captcha.TemporalCaptcha;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.i18n.Language;
@@ -70,6 +73,7 @@ public final class SentinelPlugin extends JavaPlugin {
     private PacketLimiterInjector limiter;
     private NetworkService network;
     private PacketListenerCommon limboListener;
+    private CaptchaSeed captchaSeed;
 
     @Override
     public void onEnable() {
@@ -85,6 +89,9 @@ public final class SentinelPlugin extends JavaPlugin {
         this.api.checks().register(new TeleportEchoCheck());
         this.api.checks().register(new ChunkBatchCheck());
         this.api.checks().register(new RotationContinuityCheck());
+        this.api.captchas().register(new GlyphsCaptcha());
+        this.api.captchas().register(new TemporalCaptcha());
+        this.captchaSeed = CaptchaSeed.everyMinutes(Math.max(1, this.config.captcha.seedRotationMinutes));
 
         this.limiter = new PacketLimiterInjector(
                 () -> this.config.packetLimiter, this.throttle, this.statistics, getSLF4JLogger());
@@ -190,6 +197,15 @@ public final class SentinelPlugin extends JavaPlugin {
     /** Limbo checks, built-in and registered by other plugins. */
     public Registries.Checks checks() {
         return this.api.checks();
+    }
+
+    public Registries.Captchas captchas() {
+        return this.api.captchas();
+    }
+
+    /** The rotating secret seed behind every captcha style. */
+    public CaptchaSeed captchaSeed() {
+        return this.captchaSeed;
     }
 
     public NetworkService network() {

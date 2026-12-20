@@ -110,7 +110,7 @@ public final class SentinelConfig {
     @ConfigSerializable
     public static final class Captcha {
         @Comment("When to show the captcha: NEVER, SUSPICIOUS, ATTACK, ALWAYS.")
-        public Mode mode = Mode.SUSPICIOUS;
+        public Mode mode = Mode.ALWAYS;
 
         @Comment("Risk from the limbo at or above which SUSPICIOUS mode shows a captcha.")
         public double suspiciousThreshold = 0.3;
@@ -122,6 +122,10 @@ public final class SentinelConfig {
                 "Minutes between new secret captcha style seeds. The seed is random, lives only in memory\n"
                         + "and never touches disk; a restart also draws a new one. Lower means collected captchas go stale faster.")
         public int seedRotationMinutes = 60;
+
+        @Comment("Lowest captcha difficulty, 0.0-1.0. Risk and attack mode can only raise it. The default 1.0\n"
+                + "always uses the hardest settings that stay readable for a human.")
+        public double minDifficulty = 1.0;
 
         @Comment("Captcha families to draw from. Remove one to disable it.")
         public List<String> families = new ArrayList<>(List.of("glyphs", "temporal", "counting", "rotation"));

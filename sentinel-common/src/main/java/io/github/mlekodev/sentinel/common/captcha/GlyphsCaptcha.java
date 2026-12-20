@@ -57,7 +57,8 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         final int instruction = random.nextInt(3);
         final byte background = pick(profile.backgrounds(), random);
 
-        final int length = 4 + (int) Math.round(difficulty * 2) + (instruction == 2 ? 2 : 0);
+        // Longer strings stop being readable once warped; difficulty comes from distortion and instructions.
+        final int length = 4 + (difficulty >= 0.5 ? 1 : 0) + (instruction == 2 ? 1 : 0);
         final char[] text = new char[length];
         for (int i = 0; i < length; i++) {
             text[i] = StrokeFont.ALPHABET.charAt(random.nextInt(StrokeFont.ALPHABET.length()));
@@ -111,25 +112,8 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         speckle(canvas, background, random, difficulty);
         final Warp warp = Warp.random(profile, difficulty, random);
 
-        // Advance per character: glyph width plus a gap of 40-55% of it, so neighbours never merge.
-        final float advance = 1.4f + (float) random.nextDouble() * 0.15f;
-        final float cell = Math.min(118f / (length * advance), 16f);
-        final float scale = cell / StrokeFont.WIDTH;
-        final float totalWidth = (length - 1) * cell * advance + cell;
-        float x = (MapCanvas.SIZE - totalWidth) / 2f;
-        final float baseline = MapCanvas.SIZE / 2f - StrokeFont.HEIGHT * scale / 2f;
-        for (int i = 0; i < length; i++) {
-            final float stroke =
-                    profile.strokeMin() + (float) random.nextDouble() * (profile.strokeMax() - profile.strokeMin());
-            final float angle = (float) ((random.nextDouble() * 2 - 1) * (0.12 + 0.18 * difficulty));
-            final float slant = (float) ((random.nextDouble() * 2 - 1) * profile.slantMax());
-            final float dy = (float) ((random.nextDouble() * 2 - 1) * (3 + 5 * difficulty));
-            for (final float[] path : profile.skeleton(text[i])) {
-                final float[] placed =
-                        place(path, profile.glyphJitter(), scale, slant, angle, x, baseline + dy, random);
-                canvas.polyline(warp.apply(subdivide(placed, 4)), stroke, inks[i]);
-            }
-            x += cell * advance;
+        for (final Stroke stroke : layoutText(profile, text, inks, difficulty, warp, random)) {
+            canvas.polyline(stroke.points(), stroke.width(), stroke.ink());
         }
 
         // Distractor curves in the text colours, so colour alone cannot separate signal from noise. They stay
@@ -146,6 +130,84 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
         }
 
         return new CaptchaChallenge(List.of(List.of(canvas.toBytes())), 1, promptKey, args, answer.toString());
+    }
+
+    /** Inner margin, in pixels, that text strokes never cross. */
+    static final float MARGIN = 6f;
+
+    /** One drawn polyline of the answer text. */
+    record Stroke(float[] points, float width, byte ink) {}
+
+    /**
+     * Places, distorts and warps every character, then scales and centres the result so that no stroke crosses
+     * {@link #MARGIN}, whatever the warp did.
+     */
+    static List<Stroke> layoutText(
+            final StyleProfile profile,
+            final char[] text,
+            final byte[] inks,
+            final double difficulty,
+            final Warp warp,
+            final RandomGenerator random) {
+        final int length = text.length;
+        // Advance per character: glyph width plus a gap of 40-55% of it, so neighbours never merge.
+        final float advance = 1.4f + (float) random.nextDouble() * 0.15f;
+        final float cell = Math.min(118f / (length * advance), 16f);
+        final float scale = cell / StrokeFont.WIDTH;
+        final float totalWidth = (length - 1) * cell * advance + cell;
+        float x = (MapCanvas.SIZE - totalWidth) / 2f;
+        final float baseline = MapCanvas.SIZE / 2f - StrokeFont.HEIGHT * scale / 2f;
+        final List<Stroke> strokes = new ArrayList<>();
+        for (int i = 0; i < length; i++) {
+            final float width =
+                    profile.strokeMin() + (float) random.nextDouble() * (profile.strokeMax() - profile.strokeMin());
+            final float angle = (float) ((random.nextDouble() * 2 - 1) * (0.1 + 0.12 * difficulty));
+            final float slant = (float) ((random.nextDouble() * 2 - 1) * profile.slantMax());
+            final float dy = (float) ((random.nextDouble() * 2 - 1) * (2 + 3 * difficulty));
+            for (final float[] path : profile.skeleton(text[i])) {
+                final float[] placed =
+                        place(path, profile.glyphJitter(), scale, slant, angle, x, baseline + dy, random);
+                strokes.add(new Stroke(warp.apply(subdivide(placed, 4)), width, inks[i]));
+            }
+            x += cell * advance;
+        }
+        fit(strokes);
+        return strokes;
+    }
+
+    /** Scales (never enlarges) and centres strokes so that every stroke edge stays inside the margin. */
+    static void fit(final List<Stroke> strokes) {
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        float radius = 0f;
+        for (final Stroke stroke : strokes) {
+            radius = Math.max(radius, Math.max(0.5f, stroke.width() / 2f));
+            final float[] p = stroke.points();
+            for (int i = 0; i < p.length; i += 2) {
+                minX = Math.min(minX, p[i]);
+                maxX = Math.max(maxX, p[i]);
+                minY = Math.min(minY, p[i + 1]);
+                maxY = Math.max(maxY, p[i + 1]);
+            }
+        }
+        if (strokes.isEmpty()) {
+            return;
+        }
+        final float limit = MapCanvas.SIZE - 2 * MARGIN - 2 * radius;
+        final float factor =
+                Math.min(1f, Math.min(limit / Math.max(1e-3f, maxX - minX), limit / Math.max(1e-3f, maxY - minY)));
+        final float cx = (minX + maxX) / 2f;
+        final float cy = (minY + maxY) / 2f;
+        final float centre = MapCanvas.SIZE / 2f;
+        for (final Stroke stroke : strokes) {
+            final float[] p = stroke.points();
+            for (int i = 0; i < p.length; i += 2) {
+                p[i] = centre + (p[i] - cx) * factor;
+                p[i + 1] = centre + (p[i + 1] - cy) * factor;
+            }
+        }
     }
 
     /** Applies challenge jitter, scale, slant and rotation to a glyph stroke and moves it to its cell. */
@@ -246,7 +308,7 @@ public final class GlyphsCaptcha implements CaptchaGenerator {
     record Warp(float ax, float fx, float px, float ay, float fy, float py) {
 
         static Warp random(final StyleProfile profile, final double difficulty, final RandomGenerator random) {
-            final float max = profile.warpMax() * (float) (0.5 + difficulty);
+            final float max = profile.warpMax() * (float) (0.5 + 0.5 * difficulty);
             return new Warp(
                     (float) random.nextDouble() * max,
                     0.03f + (float) random.nextDouble() * 0.06f,

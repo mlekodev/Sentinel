@@ -87,6 +87,37 @@ class GlyphsCaptchaTest {
     }
 
     @Test
+    void textStaysInsideTheMarginAtMaximumDifficulty() {
+        final float tolerance = 0.01f;
+        for (int run = 0; run < RUNS; run++) {
+            final SplittableRandom random = new SplittableRandom(run);
+            final StyleProfile profile = StyleProfile.of(run);
+            final char[] text = new char[4 + random.nextInt(3)];
+            for (int i = 0; i < text.length; i++) {
+                text[i] = StrokeFont.ALPHABET.charAt(random.nextInt(StrokeFont.ALPHABET.length()));
+            }
+            final byte[] inks = new byte[text.length];
+            java.util.Arrays.fill(inks, (byte) 34);
+            final GlyphsCaptcha.Warp warp = GlyphsCaptcha.Warp.random(profile, 1.0, random);
+            for (final GlyphsCaptcha.Stroke stroke : GlyphsCaptcha.layoutText(profile, text, inks, 1.0, warp, random)) {
+                final float r = Math.max(0.5f, stroke.width() / 2f);
+                final float[] p = stroke.points();
+                for (int i = 0; i < p.length; i++) {
+                    assertThat(p[i] - r).isGreaterThanOrEqualTo(GlyphsCaptcha.MARGIN - tolerance);
+                    assertThat(p[i] + r).isLessThanOrEqualTo(MapCanvas.SIZE - GlyphsCaptcha.MARGIN + tolerance);
+                }
+            }
+        }
+    }
+
+    @Test
+    void answerLengthStaysReadableAtMaximumDifficulty() {
+        for (int i = 0; i < RUNS; i++) {
+            assertThat(generate(7, i, 1.0).answer().length()).isLessThanOrEqualTo(6);
+        }
+    }
+
+    @Test
     void answersAreRarelyRepeated() {
         final Set<String> answers = new HashSet<>();
         for (int i = 0; i < RUNS; i++) {
