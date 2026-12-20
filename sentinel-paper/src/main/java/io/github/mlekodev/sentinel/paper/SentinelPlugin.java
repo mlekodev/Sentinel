@@ -23,12 +23,14 @@ import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.i18n.Language;
 import io.github.mlekodev.sentinel.common.i18n.LanguageLoader;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
+import io.github.mlekodev.sentinel.common.limiter.Throttle;
 import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
 import io.github.mlekodev.sentinel.paper.message.Messages;
+import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,10 +52,12 @@ public final class SentinelPlugin extends JavaPlugin {
     private final AttackState attack = new AttackState();
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
     private final Statistics statistics = Statistics.system();
+    private final Throttle throttle = Throttle.system();
 
     private volatile SentinelConfig config = new SentinelConfig();
     private Messages messages;
     private SentinelImpl api;
+    private PacketLimiterInjector limiter;
 
     @Override
     public void onEnable() {
@@ -67,6 +71,10 @@ public final class SentinelPlugin extends JavaPlugin {
         this.api = new SentinelImpl(this.attack, this.verified);
         SentinelProvider.register(this.api);
 
+        this.limiter = new PacketLimiterInjector(
+                () -> this.config.packetLimiter, this.throttle, this.statistics, getSLF4JLogger());
+        this.limiter.register();
+
         getLifecycleManager()
                 .registerEventHandler(
                         LifecycleEvents.COMMANDS,
@@ -76,6 +84,9 @@ public final class SentinelPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (this.limiter != null) {
+            this.limiter.unregister();
+        }
         if (this.api != null) {
             SentinelProvider.unregister(this.api);
         }

@@ -1,5 +1,6 @@
 [versions]
 paper = "1.20.6-R0.1-SNAPSHOT"
+netty = "4.1.97.Final"
 jspecify = "1.0.1"
 packetevents = "2.15.1"
 configurate = "4.2.0"
@@ -15,6 +16,7 @@ run-paper = "3.2.0"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+netty-transport = { module = "io.netty:netty-transport", version.ref = "netty" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 packetevents-spigot = { module = "com.github.retrooper:packetevents-spigot", version.ref = "packetevents" }
 configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }

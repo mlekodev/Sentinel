@@ -6,9 +6,19 @@ plugins {
 
 description = "Sentinel plugin for Paper 1.20.6+."
 
+// Signatures of Paper server classes that are not part of paper-api. Compile-only, never shipped.
+val stubs: SourceSet by sourceSets.creating
+
+dependencies {
+    "stubsCompileOnly"(libs.paper.api)
+    "stubsCompileOnly"(libs.netty.transport)
+}
+
 dependencies {
     implementation(project(":sentinel-common"))
     compileOnly(libs.paper.api)
+    compileOnly(libs.netty.transport) // Provided by the server (Paper 1.20.6 ships 4.1.97).
+    compileOnly(stubs.output)
     implementation(libs.packetevents.spigot)
     implementation(libs.hikaricp)
     implementation(libs.bstats.bukkit)

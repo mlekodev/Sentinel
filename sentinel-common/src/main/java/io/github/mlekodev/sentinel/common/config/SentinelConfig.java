@@ -47,36 +47,25 @@ public final class SentinelConfig {
 
     @ConfigSerializable
     public static final class PacketLimiter {
-        @Comment("Drop connections that exceed these limits before any packet is decoded.")
+        @Comment("Close connections that send oversized frames or flood packets. Runs on raw frames,\n"
+                + "before decompression, ViaVersion and packet decoding.")
         public boolean enabled = true;
 
-        public StateLimit handshake = new StateLimit(8, 4 * 1024, 1024);
-        public StateLimit login = new StateLimit(40, 64 * 1024, 32 * 1024);
-        public StateLimit configuration = new StateLimit(60, 256 * 1024, 64 * 1024);
-        public StateLimit play = new StateLimit(300, 1024 * 1024, 2_097_151);
+        @Comment("Largest single frame accepted, in bytes (compressed, as sent on the wire).")
+        public int maxFrameBytes = 131_072;
 
-        @Comment("How long an IP is refused after tripping the limiter, in seconds.")
+        @Comment("Sustained packets per second per connection. Paper's built-in limiter allows 500.")
+        public int packetsPerSecond = 500;
+
+        @Comment("Sustained bytes per second per connection.")
+        public int bytesPerSecond = 1_048_576;
+
+        @Comment("Seconds of traffic that may arrive at once above the sustained rates.")
+        public double burstSeconds = 2.0;
+
+        @Comment("How long an IP is refused after tripping the limiter, in seconds. Local and private\n"
+                + "addresses are never refused. Set to 0 if your proxy forwards from a public IP.")
         public int throttleSeconds = 30;
-    }
-
-    @ConfigSerializable
-    public static final class StateLimit {
-        @Comment("Sustained packets per second; bursts up to twice this are tolerated.")
-        public int packetsPerSecond;
-
-        @Comment("Sustained bytes per second (compressed, on the wire).")
-        public int bytesPerSecond;
-
-        @Comment("Largest single frame accepted in this state, in bytes.")
-        public int maxFrameBytes;
-
-        public StateLimit() {}
-
-        StateLimit(final int packetsPerSecond, final int bytesPerSecond, final int maxFrameBytes) {
-            this.packetsPerSecond = packetsPerSecond;
-            this.bytesPerSecond = bytesPerSecond;
-            this.maxFrameBytes = maxFrameBytes;
-        }
     }
 
     @ConfigSerializable

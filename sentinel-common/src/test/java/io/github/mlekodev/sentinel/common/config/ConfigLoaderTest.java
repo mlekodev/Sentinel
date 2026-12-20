@@ -35,9 +35,14 @@ class ConfigLoaderTest {
         final Path file = this.dir.resolve("config.yml");
         final SentinelConfig config = ConfigLoader.load(file);
 
-        assertThat(config.packetLimiter.play.packetsPerSecond).isEqualTo(300);
+        assertThat(config.packetLimiter.packetsPerSecond).isEqualTo(500);
         final String written = Files.readString(file);
-        assertThat(written).contains("packet-limiter:", "packets-per-second: 300", "# Reject datacenter");
+        assertThat(written)
+                .contains(
+                        "packet-limiter:",
+                        "packets-per-second: 500",
+                        "# Reject datacenter",
+                        "  # Close connections that send oversized frames");
     }
 
     @Test
