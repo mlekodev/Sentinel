@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 
 class MovementReplayDetectorTest {
 
-    private final MovementReplayDetector detector = new MovementReplayDetector(200, 100, 0.97);
+    private final MovementReplayDetector detector = new MovementReplayDetector(200, 100, 0.8);
 
     /** A plausible walking pattern: smooth speed and turning changes, occasional jumps. */
     private static List<double[]> walk(final long seed, final int ticks) {
@@ -50,6 +50,33 @@ class MovementReplayDetectorTest {
             path.add(new double[] {-Math.sin(rad) * speed, dy, Math.cos(rad) * speed, turn, random.nextGaussian()});
         }
         return path;
+    }
+
+    /**
+     * A copy as a real replay bot produces it: {@code lag} ticks late, with a share of samples pushed into the next
+     * tick by network jitter and a few huge steps where the server pulled the bot back.
+     */
+    private static List<double[]> networkCopy(
+            final List<double[]> path, final int lag, final double jitter, final int rubberBands, final long seed) {
+        final SplittableRandom random = new SplittableRandom(seed);
+        final List<double[]> copy = new ArrayList<>();
+        for (int t = 0; t < path.size(); t++) {
+            copy.add(new double[5]);
+        }
+        for (int t = 0; t + lag < path.size(); t++) {
+            final int at = Math.min(path.size() - 1, t + lag + (random.nextDouble() < jitter ? 1 : 0));
+            final double[] target = copy.get(at);
+            final double[] sample = path.get(t);
+            for (int c = 0; c < 5; c++) {
+                target[c] += sample[c];
+            }
+        }
+        for (int i = 0; i < rubberBands; i++) {
+            final double[] target = copy.get(lag + random.nextInt(path.size() - lag));
+            target[0] += random.nextDouble(-12, 12);
+            target[2] += random.nextDouble(-6, 6);
+        }
+        return copy;
     }
 
     private void feed(final UUID player, final double[] s) {
@@ -80,6 +107,37 @@ class MovementReplayDetectorTest {
             assertThat(match.lagTicks()).isEqualTo(lag);
             assertThat(match.correlation()).isGreaterThan(0.99);
         });
+    }
+
+    @Test
+    void findsACopyShiftedByNetworkJitter() {
+        final UUID leader = UUID.randomUUID();
+        final UUID bot = UUID.randomUUID();
+        final List<double[]> path = walk(11, 400);
+        final List<double[]> copy = networkCopy(path, 40, 0.3, 0, 21);
+        for (int t = 0; t < path.size(); t++) {
+            feed(leader, path.get(t));
+            feed(bot, copy.get(t));
+        }
+        assertThat(detector.findLeaders(bot)).singleElement().satisfies(match -> {
+            assertThat(match.leader()).isEqualTo(leader);
+            assertThat(match.lagTicks()).isBetween(39, 41);
+        });
+    }
+
+    @Test
+    void findsACopyThatTheServerPulledBack() {
+        final UUID leader = UUID.randomUUID();
+        final UUID bot = UUID.randomUUID();
+        final List<double[]> path = walk(12, 400);
+        final List<double[]> copy = networkCopy(path, 40, 0.3, 4, 22);
+        for (int t = 0; t < path.size(); t++) {
+            feed(leader, path.get(t));
+            feed(bot, copy.get(t));
+        }
+        assertThat(detector.findLeaders(bot))
+                .singleElement()
+                .satisfies(match -> assertThat(match.leader()).isEqualTo(leader));
     }
 
     @Test

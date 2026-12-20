@@ -183,7 +183,7 @@ public final class SentinelConfig {
         public int maxLagTicks = 100;
 
         @Comment("Correlation (0.0 - 1.0) treated as a copied movement stream.")
-        public double correlationThreshold = 0.97;
+        public double correlationThreshold = 0.8;
     }
 
     @ConfigSerializable

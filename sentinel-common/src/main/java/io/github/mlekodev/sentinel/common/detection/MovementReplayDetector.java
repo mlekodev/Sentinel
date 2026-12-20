@@ -34,6 +34,11 @@ import java.util.UUID;
  * two idle players would trivially look alike, and the rotation must change too, so players pushed by the same water
  * stream or piston never match.
  *
+ * <p>A real replay bot does not reproduce the stream tick for tick: network jitter moves some packets into the next
+ * tick, and the server pulls the bot back when a replayed step does not fit its own position. So deltas are summed
+ * into buckets of {@link #BUCKET_TICKS} ticks before correlating, which absorbs one-tick shifts, and ticks with an
+ * impossible step (a rubber band or teleport) are recorded as no movement.
+ *
  * <p>One comparison costs about {@code (maxLag + 1) * window * 5} operations, so callers should scan fresh or
  * suspicious players every few seconds off the main thread rather than every pair on every tick.
  *
@@ -43,6 +48,15 @@ public final class MovementReplayDetector {
 
     /** Number of channels per sample: dx, dy, dz, dyaw, dpitch. */
     static final int CHANNELS = 5;
+
+    /** Ticks summed into one bucket before correlating. */
+    static final int BUCKET_TICKS = 4;
+
+    /** Largest horizontal or vertical step per tick kept; larger ones are rubber bands or teleports. */
+    static final double MAX_STEP = 1.0;
+
+    /** Rotation change per tick is clamped to this many degrees. */
+    static final double MAX_TURN = 45.0;
 
     /** Channels whose variance is below this are treated as constant and skipped. */
     static final double MIN_VARIANCE = 1e-6;
@@ -55,8 +69,11 @@ public final class MovementReplayDetector {
 
     private final Map<UUID, History> histories = new HashMap<>();
     private final int window;
+    private final int buckets;
     private final int maxLag;
     private final double threshold;
+    private final double[] bucketX;
+    private final double[] bucketY;
 
     /**
      * @param windowTicks ticks of the suspect's movement compared, at least 20
@@ -67,9 +84,12 @@ public final class MovementReplayDetector {
         if (windowTicks < 20 || maxLagTicks < 0 || threshold <= 0 || threshold > 1) {
             throw new IllegalArgumentException("invalid movement detector settings");
         }
-        this.window = windowTicks;
+        this.buckets = windowTicks / BUCKET_TICKS;
+        this.window = this.buckets * BUCKET_TICKS;
         this.maxLag = maxLagTicks;
         this.threshold = threshold;
+        this.bucketX = new double[this.buckets];
+        this.bucketY = new double[this.buckets];
     }
 
     /**
@@ -83,9 +103,13 @@ public final class MovementReplayDetector {
             final double dz,
             final double dyaw,
             final double dpitch) {
-        this.histories
-                .computeIfAbsent(player, ignored -> new History(this.window + this.maxLag))
-                .add(dx, dy, dz, dyaw, dpitch);
+        final History history =
+                this.histories.computeIfAbsent(player, ignored -> new History(this.window + this.maxLag));
+        if (Math.hypot(dx, dz) > MAX_STEP || Math.abs(dy) > MAX_STEP) {
+            history.add(0, 0, 0, 0, 0);
+            return;
+        }
+        history.add(dx, dy, dz, clamp(dyaw, MAX_TURN), clamp(dpitch, MAX_TURN));
     }
 
     /** Forgets a player, for example when they leave. */
@@ -123,7 +147,7 @@ public final class MovementReplayDetector {
         return best >= this.threshold ? Optional.of(new Match(leader, follower, bestLag, best)) : Optional.empty();
     }
 
-    /** Mean Pearson correlation over channels that vary in both series, or -1 when too few vary. */
+    /** Mean Pearson correlation of bucketed deltas over channels that vary in both series, or -1 when too few vary. */
     private double similarity(final History a, final History b, final int lag) {
         double total = 0;
         int active = 0;
@@ -131,23 +155,32 @@ public final class MovementReplayDetector {
         for (int c = 0; c < CHANNELS; c++) {
             double sumX = 0;
             double sumY = 0;
-            for (int i = 0; i < this.window; i++) {
-                sumX += a.get(i + lag, c);
-                sumY += b.get(i, c);
+            for (int k = 0; k < this.buckets; k++) {
+                double x = 0;
+                double y = 0;
+                for (int j = 0; j < BUCKET_TICKS; j++) {
+                    final int tick = k * BUCKET_TICKS + j;
+                    x += a.get(tick + lag, c);
+                    y += b.get(tick, c);
+                }
+                this.bucketX[k] = x;
+                this.bucketY[k] = y;
+                sumX += x;
+                sumY += y;
             }
-            final double meanX = sumX / this.window;
-            final double meanY = sumY / this.window;
+            final double meanX = sumX / this.buckets;
+            final double meanY = sumY / this.buckets;
             double cov = 0;
             double varX = 0;
             double varY = 0;
-            for (int i = 0; i < this.window; i++) {
-                final double x = a.get(i + lag, c) - meanX;
-                final double y = b.get(i, c) - meanY;
+            for (int k = 0; k < this.buckets; k++) {
+                final double x = this.bucketX[k] - meanX;
+                final double y = this.bucketY[k] - meanY;
                 cov += x * y;
                 varX += x * x;
                 varY += y * y;
             }
-            if (varX / this.window < MIN_VARIANCE || varY / this.window < MIN_VARIANCE) {
+            if (varX / this.buckets < MIN_VARIANCE || varY / this.buckets < MIN_VARIANCE) {
                 continue;
             }
             total += cov / Math.sqrt(varX * varY);
@@ -157,6 +190,10 @@ public final class MovementReplayDetector {
         // Water streams, pistons and vehicles move players identically without turning them; a replay bot
         // repeats the recorded rotation too, so at least one rotation channel must vary.
         return active >= MIN_ACTIVE_CHANNELS && rotation ? total / active : -1;
+    }
+
+    private static double clamp(final double value, final double limit) {
+        return Math.max(-limit, Math.min(limit, value));
     }
 
     /** Fixed-size ring buffer of samples; index 0 is the most recent tick. */

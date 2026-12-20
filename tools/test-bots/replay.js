@@ -1,7 +1,7 @@
 // Replay-bot test for Sentinel's movement detector. Only point this at servers you run yourself.
 //
 // A leader walks around at random; every follower sends the leader's movement again, lagTicks later.
-// Usage: node replay.js [--port 25599] [--lag 40] [--seconds 45]
+// Usage: node replay.js [--port 25599] [--lag 40] [--seconds 45] [--names A,B,C]
 
 import mineflayer from 'mineflayer'
 
@@ -13,7 +13,7 @@ const option = (name, fallback) => {
 const port = Number(option('port', '25599'))
 const lag = Number(option('lag', '40'))
 const seconds = Number(option('seconds', '45'))
-const followers = ['Bot_4821', 'Bot_1937', 'Bot_6604']
+const followers = option('names', 'Bot_4821,Bot_1937,Bot_6604').split(',')
 const events = []
 const log = (who, what) => events.push({ who, what })
 
@@ -47,6 +47,8 @@ for (const name of followers) {
     log(name, 'spawned')
     const pos = bot.entity.position.clone()
     bot.physicsEnabled = false
+    // When the server rejects a move it teleports the bot back; continue from where the server put it.
+    bot.on('forcedMove', () => pos.set(bot.entity.position.x, bot.entity.position.y, bot.entity.position.z))
     setInterval(() => {
       const i = history.length - 1 - lag
       if (i < 0) return
