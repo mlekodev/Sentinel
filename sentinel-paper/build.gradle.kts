@@ -22,7 +22,6 @@ dependencies {
     // Installed by the operator as its own plugin: Paper 1.20.6-1.21.3 ships an Adventure version
     // too old for an embedded PacketEvents, while the standalone jar brings what it needs.
     compileOnly(libs.packetevents.spigot)
-    implementation(libs.hikaricp)
     implementation(libs.bstats.bukkit)
     // SQLite ships with Paper; MySQL/MariaDB drivers are loaded by the operator.
     compileOnly(libs.sqlite.jdbc)
@@ -35,7 +34,6 @@ tasks {
         val base = "io.github.mlekodev.sentinel.libs"
         relocate("org.spongepowered.configurate", "$base.configurate")
         relocate("org.yaml.snakeyaml", "$base.snakeyaml")
-        relocate("com.zaxxer.hikari", "$base.hikari")
         relocate("org.bstats", "$base.bstats")
         relocate("io.leangen.geantyref", "$base.geantyref")
         relocate("net.kyori.option", "$base.option")

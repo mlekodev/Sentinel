@@ -4,7 +4,6 @@ netty = "4.1.97.Final"
 jspecify = "1.0.1"
 packetevents = "2.15.1"
 configurate = "4.2.0"
-hikaricp = "7.1.0"
 sqlite = "3.55.0.0"
 bstats = "3.2.1"
 junit = "6.1.3"
@@ -20,7 +19,6 @@ netty-transport = { module = "io.netty:netty-transport", version.ref = "netty" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 packetevents-spigot = { module = "com.github.retrooper:packetevents-spigot", version.ref = "packetevents" }
 configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
-hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 bstats-bukkit = { module = "org.bstats:bstats-bukkit", version.ref = "bstats" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
