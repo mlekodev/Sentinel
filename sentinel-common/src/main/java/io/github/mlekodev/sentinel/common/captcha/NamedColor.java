@@ -50,6 +50,11 @@ public enum NamedColor {
         return "captcha.color." + name().toLowerCase(Locale.ROOT);
     }
 
+    /** Translation key of the colour as used in counting questions (inflected in some languages). */
+    public String countKey() {
+        return "captcha.count-color." + name().toLowerCase(Locale.ROOT);
+    }
+
     /** Returns one palette byte of this colour, picking a random brightness row. */
     public byte shade(final RandomGenerator random) {
         return (byte) (this.base * 4 + SHADE_ROWS[random.nextInt(SHADE_ROWS.length)]);

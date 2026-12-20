@@ -77,6 +77,17 @@ class TranslationsTest {
         }
     }
 
+    @ParameterizedTest
+    @FieldSource("BUNDLED")
+    void hasEveryCaptchaFamilyKey(final String tag) {
+        final List<String> keys = new java.util.ArrayList<>();
+        keys.addAll(io.github.mlekodev.sentinel.common.captcha.CountingCaptcha.translationKeys());
+        keys.addAll(io.github.mlekodev.sentinel.common.captcha.RotationCaptcha.translationKeys());
+        for (final String key : keys) {
+            assertThat(languages.get(tag).get(key)).as("%s in %s", key, tag).isPresent();
+        }
+    }
+
     @Test
     void resolvesMinecraftLocales() {
         final Translator translator = new Translator(languages);

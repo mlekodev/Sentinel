@@ -107,6 +107,43 @@ public final class MapCanvas {
         }
     }
 
+    /** Fills a polygon given as a flat array of x,y pairs (even-odd rule, so concave shapes such as stars work). */
+    public void polygon(final float[] points, final byte color) {
+        requireOpaque(color);
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < points.length; i += 2) {
+            minX = Math.min(minX, points[i]);
+            maxX = Math.max(maxX, points[i]);
+            minY = Math.min(minY, points[i + 1]);
+            maxY = Math.max(maxY, points[i + 1]);
+        }
+        for (int y = Math.max(0, (int) Math.floor(minY)); y <= Math.min(SIZE - 1, (int) Math.ceil(maxY)); y++) {
+            for (int x = Math.max(0, (int) Math.floor(minX)); x <= Math.min(SIZE - 1, (int) Math.ceil(maxX)); x++) {
+                if (contains(points, x + 0.5f, y + 0.5f)) {
+                    this.pixels[y * SIZE + x] = color;
+                }
+            }
+        }
+    }
+
+    private static boolean contains(final float[] p, final float x, final float y) {
+        boolean inside = false;
+        final int n = p.length / 2;
+        for (int i = 0, j = n - 1; i < n; j = i++) {
+            final float xi = p[i * 2];
+            final float yi = p[i * 2 + 1];
+            final float xj = p[j * 2];
+            final float yj = p[j * 2 + 1];
+            if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
     /** Returns a copy of the pixel data. */
     public byte[] toBytes() {
         return this.pixels.clone();

@@ -17,8 +17,8 @@ captcha:
       odd: "<text><hint>Type the <primary>1st, 3rd, 5th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
       even: "<text><hint>Type the <primary>2nd, 4th, 6th</primary> one in chat. Count from the left. Then type them <primary><order></primary>.</text>"
       marked: "<text><hint>Type only the ones with a <primary>line under them</primary> in chat, <primary><order></primary>.</text>"
-    counting: "<text>How many <primary><shape></primary> can you see? Type the number in chat.</text>"
-    rotation: "<text>Which shape is <primary>standing straight</primary>? Type its number in chat.</text>"
+    counting: "<text><hint>How many <primary><ink-a> <shape-a></primary> can you see? And how many <primary><ink-b> <shape-b></primary>? Type the two numbers in chat, like this: 3 5</text>"
+    rotation: "<text><hint>Some <primary><object></primary> are <primary>standing straight</primary>. Type their letters in chat. Start at the top left and go row by row.</text>"
   attempts-left: "<muted>Oops, that is not right. Try again! Tries left: <primary><attempts></primary></muted>"
   order:
     forward: "from left to right"
@@ -26,6 +26,24 @@ captcha:
   hint:
     static: "Look at the map in your hand. "
     temporal: "Look at the map in your hand. Letters and numbers pop up one at a time. "
+  shape:
+    circle: "circles"
+    triangle: "triangles"
+    square: "squares"
+    star: "stars"
+  count-color:
+    red: "red"
+    blue: "blue"
+    green: "green"
+    yellow: "yellow"
+    purple: "purple"
+    cyan: "cyan"
+    white: "white"
+    black: "black"
+  object:
+    house: "houses"
+    tree: "trees"
+    arrow: "arrows"
   color:
     red: "red"
     blue: "blue"

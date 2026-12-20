@@ -16,8 +16,8 @@ captcha:
       odd: "<text><hint>Napisz na czacie <primary>1., 3., 5. itd.</primary> znak (licz od lewej), <primary><order></primary>.</text>"
       even: "<text><hint>Napisz na czacie <primary>2., 4., 6. itd.</primary> znak (licz od lewej), <primary><order></primary>.</text>"
       marked: "<text><hint>Napisz na czacie tylko <primary>podkreślone</primary> litery i cyfry, <primary><order></primary>.</text>"
-    counting: "<text>Ile widzisz <primary><shape></primary>? Napisz liczbę na czacie.</text>"
-    rotation: "<text>Który kształt <primary>nie jest przechylony</primary>? Napisz jego numer na czacie.</text>"
+    counting: "<text><hint>Ile widzisz <primary><ink-a> <shape-a></primary>? A ile <primary><ink-b> <shape-b></primary>? Napisz obie liczby na czacie, na przykład: 3 5</text>"
+    rotation: "<text><hint>Niektóre <primary><object></primary> <primary>stoją prosto</primary>. Napisz na czacie ich litery. Zacznij od lewej u góry i idź rzędami.</text>"
   attempts-left: "<muted>Źle. Zostało prób: <primary><attempts></primary>.</muted>"
   order:
     forward: "od lewej do prawej"
@@ -25,6 +25,24 @@ captcha:
   hint:
     static: "Spójrz na mapę w ręce. "
     temporal: "Patrz na mapę w ręce. Znaki pojawiają się po kolei. "
+  shape:
+    circle: "kół"
+    triangle: "trójkątów"
+    square: "kwadratów"
+    star: "gwiazdek"
+  count-color:
+    red: "czerwonych"
+    blue: "niebieskich"
+    green: "zielonych"
+    yellow: "żółtych"
+    purple: "fioletowych"
+    cyan: "turkusowych"
+    white: "białych"
+    black: "czarnych"
+  object:
+    house: "domki"
+    tree: "drzewa"
+    arrow: "strzałki"
   color:
     red: "czerwone"
     blue: "niebieskie"

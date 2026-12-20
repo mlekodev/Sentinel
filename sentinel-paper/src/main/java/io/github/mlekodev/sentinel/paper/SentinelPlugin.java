@@ -21,7 +21,9 @@ import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
 import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
+import io.github.mlekodev.sentinel.common.captcha.CountingCaptcha;
 import io.github.mlekodev.sentinel.common.captcha.GlyphsCaptcha;
+import io.github.mlekodev.sentinel.common.captcha.RotationCaptcha;
 import io.github.mlekodev.sentinel.common.captcha.TemporalCaptcha;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
@@ -95,6 +97,8 @@ public final class SentinelPlugin extends JavaPlugin {
         this.api.checks().register(new RotationContinuityCheck());
         this.api.captchas().register(new GlyphsCaptcha());
         this.api.captchas().register(new TemporalCaptcha());
+        this.api.captchas().register(new CountingCaptcha());
+        this.api.captchas().register(new RotationCaptcha());
         this.captchaSeed = CaptchaSeed.everyMinutes(Math.max(1, this.config.captcha.seedRotationMinutes));
 
         this.limiter = new PacketLimiterInjector(
