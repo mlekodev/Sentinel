@@ -35,6 +35,7 @@ import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
 import io.github.mlekodev.sentinel.paper.limbo.LimboListener;
 import io.github.mlekodev.sentinel.paper.limbo.check.ChunkBatchCheck;
+import io.github.mlekodev.sentinel.paper.limbo.check.RotationContinuityCheck;
 import io.github.mlekodev.sentinel.paper.limbo.check.TeleportEchoCheck;
 import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
@@ -83,6 +84,7 @@ public final class SentinelPlugin extends JavaPlugin {
         SentinelProvider.register(this.api);
         this.api.checks().register(new TeleportEchoCheck());
         this.api.checks().register(new ChunkBatchCheck());
+        this.api.checks().register(new RotationContinuityCheck());
 
         this.limiter = new PacketLimiterInjector(
                 () -> this.config.packetLimiter, this.throttle, this.statistics, getSLF4JLogger());
