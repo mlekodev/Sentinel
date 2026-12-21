@@ -64,7 +64,8 @@ public final class LimboListener extends PacketListenerAbstract {
         if (!config.enabled
                 || !player.isActive()
                 || this.plugin.verified().isVerified(id)
-                || this.plugin.verified().consumePass(id)) {
+                || this.plugin.verified().consumePass(id)
+                || this.plugin.consumePass(player.getUsername())) {
             return null;
         }
         if (player.getProtocolVersion().getProtocol() < MIN_PROTOCOL) {

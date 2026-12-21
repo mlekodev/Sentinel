@@ -36,7 +36,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 
-/** {@code /sentinel} on the proxy: status, reload, attack on|off and IP lookup. */
+/** {@code /sentinel} on the proxy: status, reload, attack on|off, IP lookup and manual verification. */
 public final class SentinelCommand {
 
     private final SentinelVelocity plugin;
@@ -62,7 +62,11 @@ public final class SentinelCommand {
                 .then(BrigadierCommand.literalArgumentBuilder("lookup")
                         .requires(permission("sentinel.command.lookup"))
                         .then(BrigadierCommand.requiredArgumentBuilder("ip", StringArgumentType.greedyString())
-                                .executes(command::lookup))));
+                                .executes(command::lookup)))
+                .then(BrigadierCommand.literalArgumentBuilder("verify")
+                        .requires(permission("sentinel.command.verify"))
+                        .then(BrigadierCommand.requiredArgumentBuilder("player", StringArgumentType.word())
+                                .executes(command::verify))));
     }
 
     private int status(final CommandContext<CommandSource> context) {
@@ -103,6 +107,20 @@ public final class SentinelCommand {
             this.plugin.captchaSeed().rotateNow();
         }
         this.plugin.messages().broadcast("sentinel.alerts", on ? "command.attack.enabled" : "command.attack.disabled");
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int verify(final CommandContext<CommandSource> context) {
+        final String name = StringArgumentType.getString(context, "player");
+        if (!name.matches("[A-Za-z0-9_]{1,16}")) {
+            this.plugin
+                    .messages()
+                    .send(context.getSource(), "command.unknown-player", Placeholder.unparsed("player", name));
+            return 0;
+        }
+        // One join without the limbo and captcha; later joins are verified again as usual.
+        this.plugin.grantPass(name);
+        this.plugin.messages().send(context.getSource(), "command.verify", Placeholder.unparsed("player", name));
         return Command.SINGLE_SUCCESS;
     }
 

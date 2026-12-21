@@ -65,6 +65,9 @@ import io.github.retrooper.packetevents.velocity.factory.VelocityPacketEventsBui
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -82,6 +85,8 @@ public final class SentinelVelocity implements LimboHost {
     private final Throttle throttle = Throttle.system();
     private final SimpleEventBus events;
     private final BanList bans;
+    /** Lower-case names allowed to skip the limbo once; the proxy cannot resolve offline players to UUIDs. */
+    private final Set<String> namePasses = ConcurrentHashMap.newKeySet();
 
     private volatile SentinelConfig config = new SentinelConfig();
     private @Nullable Messages messages;
@@ -277,6 +282,16 @@ public final class SentinelVelocity implements LimboHost {
 
     public Statistics statistics() {
         return this.statistics;
+    }
+
+    /** Lets {@code name} skip the limbo on their next join only. */
+    public void grantPass(final String name) {
+        this.namePasses.add(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** Uses up a pass granted with {@link #grantPass}; returns whether there was one. */
+    public boolean consumePass(final String name) {
+        return this.namePasses.remove(name.toLowerCase(Locale.ROOT));
     }
 
     public SimpleEventBus events() {
