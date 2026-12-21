@@ -27,3 +27,6 @@ Thumbs.db
 
 # Node (tools/test-bots)
 node_modules/
+
+# Website (local only)
+website/
