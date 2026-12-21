@@ -36,7 +36,7 @@ tasks {
     assemble { dependsOn(shadowJar) }
     jar { archiveClassifier = "plain" }
     runVelocity {
-        velocityVersion(libs.versions.velocity.get() + "-SNAPSHOT")
+        velocityVersion(libs.versions.velocity.get())
     }
     processResources {
         val props = mapOf("version" to project.version)

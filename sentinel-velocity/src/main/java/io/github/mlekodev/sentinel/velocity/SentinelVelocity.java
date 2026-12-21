@@ -32,6 +32,8 @@ import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
 import io.github.mlekodev.sentinel.common.i18n.LanguageFiles;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
+import io.github.mlekodev.sentinel.common.limiter.Throttle;
+import io.github.mlekodev.sentinel.common.netty.ConnectionLimiter;
 import io.github.mlekodev.sentinel.common.network.AsnClassifier;
 import io.github.mlekodev.sentinel.common.network.NetworkService;
 import io.github.mlekodev.sentinel.common.state.AttackState;
@@ -43,6 +45,7 @@ import io.github.mlekodev.sentinel.velocity.listener.AttackMonitor;
 import io.github.mlekodev.sentinel.velocity.listener.NetworkListener;
 import io.github.mlekodev.sentinel.velocity.listener.UpdateNotifier;
 import io.github.mlekodev.sentinel.velocity.message.Messages;
+import io.github.mlekodev.sentinel.velocity.netty.ChannelHook;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -59,6 +62,7 @@ public final class SentinelVelocity {
     private final AttackState attack = new AttackState();
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
     private final Statistics statistics = Statistics.system();
+    private final Throttle throttle = Throttle.system();
     private final SimpleEventBus events;
 
     private volatile SentinelConfig config = new SentinelConfig();
@@ -68,6 +72,7 @@ public final class SentinelVelocity {
     private @Nullable CaptchaSeed captchaSeed;
     private @Nullable AttackMonitor attackMonitor;
     private @Nullable UpdateNotifier updates;
+    private @Nullable ChannelHook channelHook;
 
     @Inject
     public SentinelVelocity(final ProxyServer proxy, final Logger logger, @DataDirectory final Path dataDirectory) {
@@ -95,6 +100,12 @@ public final class SentinelVelocity {
         this.network.configure(this.config.network);
         this.api.network(this.network);
 
+        // Velocity's frame splitter is "frame-decoder"; compression is added later, behind the limiter.
+        final ConnectionLimiter limiter = new ConnectionLimiter(
+                () -> this.config.packetLimiter, this.throttle, this.statistics, this.logger, "frame-decoder");
+        this.channelHook = new ChannelHook(this.proxy, this.logger);
+        this.channelHook.install(limiter::install);
+
         this.proxy.getEventManager().register(this, new NetworkListener(this));
         this.attackMonitor = new AttackMonitor(this);
         this.proxy.getEventManager().register(this, this.attackMonitor);
@@ -114,6 +125,9 @@ public final class SentinelVelocity {
 
     @Subscribe
     public void onShutdown(final ProxyShutdownEvent event) {
+        if (this.channelHook != null) {
+            this.channelHook.uninstall();
+        }
         if (this.attackMonitor != null) {
             this.attackMonitor.stop();
         }

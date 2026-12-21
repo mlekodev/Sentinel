@@ -13,6 +13,8 @@ dependencies {
     compileOnlyApi(libs.adventure.minimessage)
     compileOnlyApi(libs.slf4j.api)
     compileOnlyApi(libs.gson)
+    compileOnlyApi(libs.netty.transport)
     testImplementation(libs.adventure.minimessage)
     testImplementation(libs.slf4j.api)
+    testImplementation(libs.netty.transport)
 }

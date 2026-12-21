@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package io.github.mlekodev.sentinel.paper.netty;
+package io.github.mlekodev.sentinel.common.netty;
 
 import io.github.mlekodev.sentinel.common.limiter.FrameLimiter;
 import io.github.mlekodev.sentinel.common.limiter.FrameLimiter.Verdict;
@@ -28,19 +28,22 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Checks every raw frame right after the frame splitter, before decompression, ViaVersion and
+ * Checks every raw frame right after the platform's frame splitter, before decompression, ViaVersion and
  * packet decoding. A violating connection is closed without decoding anything.
  */
-final class FrameLimitHandler extends ChannelInboundHandlerAdapter {
+public final class FrameLimitHandler extends ChannelInboundHandlerAdapter {
 
-    static final String NAME = "sentinel-limiter";
-    static final String SPLITTER = "splitter";
+    public static final String NAME = "sentinel-limiter";
+
+    /** The frame splitter this handler sits behind ({@code splitter} on Paper, {@code frame-decoder} on Velocity). */
+    private final String anchor;
 
     private final FrameLimiter limiter;
     private final Consumer<Verdict> onViolation;
     private boolean closed;
 
-    FrameLimitHandler(final FrameLimiter limiter, final Consumer<Verdict> onViolation) {
+    public FrameLimitHandler(final String anchor, final FrameLimiter limiter, final Consumer<Verdict> onViolation) {
+        this.anchor = anchor;
         this.limiter = limiter;
         this.onViolation = onViolation;
     }
@@ -68,7 +71,7 @@ final class FrameLimitHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void userEventTriggered(final ChannelHandlerContext ctx, final Object event) {
         ctx.fireUserEventTriggered(event);
-        // Enabling compression inserts "decompress" directly after the splitter, which would put
+        // On Paper, enabling compression inserts "decompress" directly after the splitter, which would put
         // it in front of us. Move back so we keep seeing compressed frames.
         if (event instanceof final Enum<?> constant && constant.name().equals("COMPRESSION_THRESHOLD_SET")) {
             reposition(ctx.pipeline());
@@ -77,13 +80,13 @@ final class FrameLimitHandler extends ChannelInboundHandlerAdapter {
 
     private void reposition(final ChannelPipeline pipeline) {
         final List<String> names = pipeline.names();
-        final int splitter = names.indexOf(SPLITTER);
+        final int splitter = names.indexOf(this.anchor);
         if (splitter < 0
                 || (splitter + 1 < names.size() && names.get(splitter + 1).equals(NAME))) {
             return;
         }
         // Netty refuses to re-add a non-sharable handler instance, so hand our state to a new one.
         pipeline.remove(this);
-        pipeline.addAfter(SPLITTER, NAME, new FrameLimitHandler(this.limiter, this.onViolation));
+        pipeline.addAfter(this.anchor, NAME, new FrameLimitHandler(this.anchor, this.limiter, this.onViolation));
     }
 }
