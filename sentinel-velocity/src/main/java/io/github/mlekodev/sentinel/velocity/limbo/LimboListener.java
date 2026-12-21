@@ -31,6 +31,7 @@ import io.github.mlekodev.sentinel.velocity.SentinelVelocity;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -47,6 +48,7 @@ public final class LimboListener extends PacketListenerAbstract {
 
     private final SentinelVelocity plugin;
     private final Map<Object, LimboSession> sessions = new ConcurrentHashMap<>();
+    private final AtomicBoolean warnedNewProtocol = new AtomicBoolean();
 
     public LimboListener(final SentinelVelocity plugin) {
         // After PacketEvents' own state tracking (LOWEST).
@@ -69,6 +71,21 @@ public final class LimboListener extends PacketListenerAbstract {
             // Older clients reach the backend through ViaVersion; Sentinel on the backend verifies them there.
             return null;
         }
+        final int protocol = player.getProtocolVersion().getProtocol();
+        final @Nullable LimboData data = LimboData.forProtocol(protocol);
+        if (data == null) {
+            // Velocity accepts a Minecraft version newer than this Sentinel build. Without that version's
+            // registries the client would crash in the limbo, so such players skip it until Sentinel is updated.
+            if (this.warnedNewProtocol.compareAndSet(false, true)) {
+                this.plugin
+                        .logger()
+                        .warn(
+                                "Limbo: no data for protocol {} ({}); update Sentinel. Players on it skip the limbo.",
+                                protocol,
+                                player.getProtocolVersion().getMostRecentSupportedVersion());
+            }
+            return null;
+        }
         final @Nullable User user = PacketEvents.getAPI().getPlayerManager().getUser(player);
         if (user == null) {
             this.plugin
@@ -79,7 +96,7 @@ public final class LimboListener extends PacketListenerAbstract {
             return null;
         }
         return EventTask.withContinuation(continuation -> {
-            final LimboSession session = new LimboSession(this.plugin, player, user, continuation);
+            final LimboSession session = new LimboSession(this.plugin, player, user, data, continuation);
             this.sessions.put(session.channel(), session);
             session.channel()
                     .closeFuture()

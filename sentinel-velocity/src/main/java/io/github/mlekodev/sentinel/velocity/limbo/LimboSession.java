@@ -31,7 +31,6 @@ import com.github.retrooper.packetevents.protocol.world.chunk.LightData;
 import com.github.retrooper.packetevents.protocol.world.chunk.TileEntity;
 import com.github.retrooper.packetevents.protocol.world.chunk.impl.v_1_18.Chunk_v1_18;
 import com.github.retrooper.packetevents.protocol.world.dimension.DimensionTypeRef;
-import com.github.retrooper.packetevents.protocol.world.dimension.DimensionTypes;
 import com.github.retrooper.packetevents.resources.ResourceLocation;
 import com.github.retrooper.packetevents.util.KnownPack;
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientPluginMessage;
@@ -107,6 +106,7 @@ final class LimboSession {
     private final Channel channel;
     private final Continuation continuation;
     private final ClientVersion version;
+    private final LimboData data;
     private final ConfigurationFingerprint fingerprint = new ConfigurationFingerprint();
 
     private Phase phase = Phase.KNOWN_PACKS;
@@ -122,7 +122,13 @@ final class LimboSession {
     private @Nullable ScheduledFuture<?> ticker;
     private @Nullable ScheduledFuture<?> keepAlive;
 
-    LimboSession(final SentinelVelocity plugin, final Player player, final User user, final Continuation continuation) {
+    LimboSession(
+            final SentinelVelocity plugin,
+            final Player player,
+            final User user,
+            final LimboData data,
+            final Continuation continuation) {
+        this.data = data;
         this.plugin = plugin;
         this.player = player;
         this.user = user;
@@ -216,9 +222,10 @@ final class LimboSession {
     }
 
     private void sendRegistries() {
-        for (final var packet : Registries.forVersion(this.version)) {
+        for (final var packet : this.data.registryPackets()) {
             this.user.sendPacketSilently(packet);
         }
+        this.user.sendPacketSilently(this.data.tagsPacket());
         this.user.sendPacketSilently(
                 new WrapperConfigServerUpdateEnabledFeatures(Set.of(ResourceLocation.minecraft("vanilla"))));
         this.phase = Phase.FINISHING;
@@ -228,7 +235,7 @@ final class LimboSession {
     // ---- limbo --------------------------------------------------------------------------------
 
     private void enterLimbo() {
-        final int overworld = Registries.idOf(DimensionTypes.getRegistry(), OVERWORLD.toString(), this.version);
+        final int overworld = this.data.indexOf("minecraft:dimension_type", OVERWORLD.toString());
         if (overworld < 0) {
             fail("no-overworld-dimension");
             return;
