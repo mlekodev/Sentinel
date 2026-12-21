@@ -19,58 +19,33 @@ package io.github.mlekodev.sentinel.paper.message;
 
 import io.github.mlekodev.sentinel.api.network.NetworkCategory;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
-import io.github.mlekodev.sentinel.common.theme.Theme;
-import java.util.Arrays;
-import java.util.Locale;
+import io.github.mlekodev.sentinel.common.message.MessageRenderer;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** Renders translated, themed messages for a recipient's locale. */
+/** Paper senders on top of the shared {@link MessageRenderer}. */
 public final class Messages {
 
-    private static final MiniMessage MINI = MiniMessage.miniMessage();
-    private static final TagResolver THEME = TagResolver.builder()
-            .resolvers(Arrays.stream(Theme.values())
-                    .map(colour -> Placeholder.styling(colour.tag(), TextColor.fromHexString(colour.hex())))
-                    .toList())
-            .resolver(Placeholder.parsed("wordmark", Theme.wordmark()))
-            .build();
-
-    private volatile Translator translator;
-    private volatile String consoleLocale;
-    private volatile boolean playerLanguage;
+    private final MessageRenderer renderer;
 
     /**
      * @param consoleLocale the server language, used for the console and, unless {@code playerLanguage}, players
      * @param playerLanguage whether players get messages in their own game language
      */
     public Messages(final Translator translator, final String consoleLocale, final boolean playerLanguage) {
-        this.translator = translator;
-        this.consoleLocale = consoleLocale;
-        this.playerLanguage = playerLanguage;
+        this.renderer = new MessageRenderer(translator, consoleLocale, playerLanguage);
     }
 
     /** Swaps languages after {@code /sentinel reload}. */
     public void update(final Translator newTranslator, final String newConsoleLocale, final boolean newPlayerLanguage) {
-        this.translator = newTranslator;
-        this.consoleLocale = newConsoleLocale;
-        this.playerLanguage = newPlayerLanguage;
+        this.renderer.update(newTranslator, newConsoleLocale, newPlayerLanguage);
     }
 
     public Component render(final String locale, final String key, final TagResolver... placeholders) {
-        final Translator current = this.translator;
-        final TagResolver resolver = TagResolver.builder()
-                .resolver(THEME)
-                .resolver(Placeholder.parsed("prefix", current.template(locale, "prefix")))
-                .resolvers(placeholders)
-                .build();
-        return MINI.deserialize(current.template(locale, key), resolver);
+        return this.renderer.render(locale, key, placeholders);
     }
 
     public Component render(final CommandSender recipient, final String key, final TagResolver... placeholders) {
@@ -93,24 +68,20 @@ public final class Messages {
 
     /** Translation key of a network category's display name. */
     public static String categoryKey(final NetworkCategory category) {
-        return "network.category." + category.name().toLowerCase(Locale.ROOT);
+        return MessageRenderer.categoryKey(category);
     }
 
     /** Whether players get messages in their own game language instead of the server language. */
     public boolean playerLanguage() {
-        return this.playerLanguage;
+        return this.renderer.playerLanguage();
     }
 
     /** The server language, used for the console and for players unless {@link #playerLanguage()}. */
     public String defaultLocale() {
-        return this.consoleLocale;
+        return this.renderer.defaultLocale();
     }
 
     public String localeOf(final CommandSender sender) {
-        if (this.playerLanguage && sender instanceof final Player player) {
-            final Locale locale = player.locale();
-            return locale.toString();
-        }
-        return this.consoleLocale;
+        return this.renderer.localeFor(sender instanceof final Player player ? player.locale() : null);
     }
 }

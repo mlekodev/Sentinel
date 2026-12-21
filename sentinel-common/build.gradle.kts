@@ -8,4 +8,11 @@ dependencies {
     api(project(":sentinel-api"))
     // Exposed: SentinelConfig carries Configurate annotations consumers compile against.
     api(libs.configurate.yaml)
+    // Provided by both Paper and Velocity at runtime, never shaded.
+    compileOnlyApi(libs.adventure.api)
+    compileOnlyApi(libs.adventure.minimessage)
+    compileOnlyApi(libs.slf4j.api)
+    compileOnlyApi(libs.gson)
+    testImplementation(libs.adventure.minimessage)
+    testImplementation(libs.slf4j.api)
 }

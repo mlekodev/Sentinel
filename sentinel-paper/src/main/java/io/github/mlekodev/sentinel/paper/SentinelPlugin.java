@@ -29,11 +29,11 @@ import io.github.mlekodev.sentinel.common.captcha.TemporalCaptcha;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
-import io.github.mlekodev.sentinel.common.i18n.Language;
-import io.github.mlekodev.sentinel.common.i18n.LanguageLoader;
+import io.github.mlekodev.sentinel.common.i18n.LanguageFiles;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
 import io.github.mlekodev.sentinel.common.limiter.Throttle;
 import io.github.mlekodev.sentinel.common.network.AsnClassifier;
+import io.github.mlekodev.sentinel.common.network.NetworkService;
 import io.github.mlekodev.sentinel.common.registry.Registries;
 import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
@@ -49,26 +49,17 @@ import io.github.mlekodev.sentinel.paper.listener.DetectionListener;
 import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
-import io.github.mlekodev.sentinel.paper.network.NetworkService;
 import io.github.mlekodev.sentinel.paper.update.UpdateService;
 import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Plugin entry point: wires configuration, translations, state and commands. */
 public final class SentinelPlugin extends JavaPlugin {
-
-    /** Languages shipped inside the jar and copied to {@code plugins/Sentinel/lang} on first start. */
-    private static final List<String> BUNDLED_LANGUAGES = List.of("en_US", "pl_PL");
 
     private final AttackState attack = new AttackState();
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
@@ -121,7 +112,7 @@ public final class SentinelPlugin extends JavaPlugin {
         this.limiter.register();
 
         try {
-            this.network = new NetworkService(dataPath().resolve("data"), loadClassifier(), getSLF4JLogger());
+            this.network = new NetworkService(dataPath().resolve("data"), AsnClassifier.bundled(), getSLF4JLogger());
         } catch (final IOException exception) {
             throw new IllegalStateException("Could not load the bundled ASN list", exception);
         }
@@ -183,58 +174,7 @@ public final class SentinelPlugin extends JavaPlugin {
     }
 
     private Translator loadTranslator() throws IOException {
-        final Path directory = dataPath().resolve("lang");
-        Files.createDirectories(directory);
-        for (final String tag : BUNDLED_LANGUAGES) {
-            final Path target = directory.resolve(tag + ".yml");
-            if (Files.notExists(target)) {
-                try (InputStream in = getResource("lang/" + tag + ".yml")) {
-                    if (in != null) {
-                        Files.copy(in, target);
-                    }
-                }
-            }
-        }
-
-        final Map<String, Language> languages = new HashMap<>();
-        try (Stream<Path> files = Files.list(directory)) {
-            for (final Path file :
-                    files.filter(path -> path.toString().endsWith(".yml")).toList()) {
-                final String tag = file.getFileName().toString().replace(".yml", "");
-                try (InputStream in = Files.newInputStream(file)) {
-                    languages.put(tag, LanguageLoader.load(tag, in));
-                }
-            }
-        }
-        // Files on disk are written once and never overwritten, so keys added by a plugin update would be
-        // missing there. Fill every gap from the bundled copy; keys the operator edited keep their wording.
-        for (final String tag : BUNDLED_LANGUAGES) {
-            try (InputStream in = getResource("lang/" + tag + ".yml")) {
-                if (in == null) {
-                    continue;
-                }
-                final Language bundled = LanguageLoader.load(tag, in);
-                final Language onDisk = languages.get(tag);
-                if (onDisk == null) {
-                    languages.put(tag, bundled);
-                    continue;
-                }
-                final long missing = bundled.messages().keySet().stream()
-                        .filter(key -> !onDisk.messages().containsKey(key))
-                        .count();
-                final long outdated = onDisk.outdatedKeys(bundled);
-                if (missing > 0 || outdated > 0) {
-                    getSLF4JLogger()
-                            .info(
-                                    "lang/{}.yml: {} message(s) missing and {} outdated; using the bundled text for them",
-                                    tag,
-                                    missing,
-                                    outdated);
-                }
-                languages.put(tag, onDisk.withDefaults(bundled));
-            }
-        }
-        return new Translator(languages);
+        return LanguageFiles.load(dataPath().resolve("lang"), getSLF4JLogger());
     }
 
     /** {@code getDataPath()} only exists on newer Paper; this works on 1.20.6+. */
@@ -274,15 +214,6 @@ public final class SentinelPlugin extends JavaPlugin {
 
     public NetworkService network() {
         return this.network;
-    }
-
-    private AsnClassifier loadClassifier() throws IOException {
-        try (InputStream in = getResource("network/asns.txt")) {
-            if (in == null) {
-                throw new IOException("network/asns.txt is missing from the plugin jar");
-            }
-            return AsnClassifier.load(in);
-        }
     }
 
     /** Where Sentinel's API events are posted. */

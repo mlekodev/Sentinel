@@ -15,16 +15,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package io.github.mlekodev.sentinel.paper.network;
+package io.github.mlekodev.sentinel.common.network;
 
 import io.github.mlekodev.sentinel.api.network.NetworkInfo;
 import io.github.mlekodev.sentinel.api.network.NetworkIntelligence;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
-import io.github.mlekodev.sentinel.common.network.AddressRules;
-import io.github.mlekodev.sentinel.common.network.AsnClassifier;
-import io.github.mlekodev.sentinel.common.network.NetworkDatabase;
-import io.github.mlekodev.sentinel.common.network.NetworkDatasets;
-import io.github.mlekodev.sentinel.common.network.NetworkFilter;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.URI;

@@ -56,6 +56,16 @@ public final class AsnClassifier {
      * Reads a curated list with lines such as {@code AS16509 hosting  # Amazon}. Categories are
      * {@code hosting}, {@code vpn} and {@code mobile}; {@code #} starts a comment.
      */
+    /** Loads the ASN list bundled with Sentinel ({@code network/asns.txt}). */
+    public static AsnClassifier bundled() throws IOException {
+        try (InputStream in = AsnClassifier.class.getResourceAsStream("/network/asns.txt")) {
+            if (in == null) {
+                throw new IOException("network/asns.txt is missing from the plugin jar");
+            }
+            return load(in);
+        }
+    }
+
     public static AsnClassifier load(final InputStream input) throws IOException {
         final Map<Integer, NetworkCategory> entries = new HashMap<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
