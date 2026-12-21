@@ -31,9 +31,16 @@ jobs:
       - name: Build
         run: ./gradlew build --console=plain
 
-      - name: Upload plugin jar
+      - name: Upload Paper jar
         uses: actions/upload-artifact@v4
         with:
-          name: Sentinel
+          name: Sentinel-Paper
           path: sentinel-paper/build/libs/Sentinel-*.jar
+          if-no-files-found: error
+
+      - name: Upload Velocity jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sentinel-Velocity
+          path: sentinel-velocity/build/libs/Sentinel-Velocity-*.jar
           if-no-files-found: error
