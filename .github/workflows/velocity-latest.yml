@@ -1,0 +1,44 @@
+name: Velocity (latest)
+
+# Runs Sentinel on the newest Velocity build, so a proxy update that breaks it shows up here first.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Start and ping the newest Velocity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDKs
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # 21 builds Sentinel; the last one listed (25, required by Velocity 4.x) becomes the default java.
+          java-version: |
+            21
+            25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the Velocity jar
+        run: ./gradlew :sentinel-velocity:shadowJar --console=plain
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+
+      - name: Smoke test
+        run: tools/velocity-smoke/run.sh sentinel-velocity/build/libs/Sentinel-Velocity-*.jar
