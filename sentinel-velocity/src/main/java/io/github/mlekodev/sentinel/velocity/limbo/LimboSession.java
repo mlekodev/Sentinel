@@ -73,6 +73,7 @@ import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.jspecify.annotations.Nullable;
 
@@ -105,6 +106,7 @@ final class LimboSession {
     private final User user;
     private final Channel channel;
     private final Continuation continuation;
+    private final Consumer<Player> block;
     private final ClientVersion version;
     private final LimboData data;
     private final ConfigurationFingerprint fingerprint = new ConfigurationFingerprint();
@@ -127,7 +129,9 @@ final class LimboSession {
             final Player player,
             final User user,
             final LimboData data,
+            final Consumer<Player> block,
             final Continuation continuation) {
+        this.block = block;
         this.data = data;
         this.plugin = plugin;
         this.player = player;
@@ -184,6 +188,7 @@ final class LimboSession {
     void onClose() {
         if (this.phase != Phase.DONE) {
             finish();
+            this.block.accept(this.player);
             this.continuation.resume();
         }
     }
@@ -447,6 +452,7 @@ final class LimboSession {
         } else {
             this.user.sendPacketSilently(new WrapperConfigServerDisconnect(message));
         }
+        this.block.accept(this.player);
         this.channel.close();
         this.continuation.resume();
     }

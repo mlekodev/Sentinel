@@ -25,10 +25,12 @@ import com.github.retrooper.packetevents.protocol.player.User;
 import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
+import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.velocity.SentinelVelocity;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -49,6 +51,11 @@ public final class LimboListener extends PacketListenerAbstract {
     private final SentinelVelocity plugin;
     private final Map<Object, LimboSession> sessions = new ConcurrentHashMap<>();
     private final AtomicBoolean warnedNewProtocol = new AtomicBoolean();
+    /**
+     * Players the limbo rejected or who left it. Velocity carries on with the login once the paused event resumes,
+     * even for a closed connection, so these must be kept away from every backend explicitly.
+     */
+    private final Set<Player> blocked = ConcurrentHashMap.newKeySet();
 
     public LimboListener(final SentinelVelocity plugin) {
         // After PacketEvents' own state tracking (LOWEST).
@@ -101,7 +108,8 @@ public final class LimboListener extends PacketListenerAbstract {
             return null;
         }
         return EventTask.withContinuation(continuation -> {
-            final LimboSession session = new LimboSession(this.plugin, player, user, data, continuation);
+            final LimboSession session =
+                    new LimboSession(this.plugin, player, user, data, this.blocked::add, continuation);
             this.sessions.put(session.channel(), session);
             session.channel()
                     .closeFuture()
@@ -111,6 +119,15 @@ public final class LimboListener extends PacketListenerAbstract {
                     }));
             session.channel().eventLoop().execute(session::start);
         });
+    }
+
+    /** Never lets a rejected or disconnected limbo player reach a backend. */
+    @Subscribe(priority = Short.MAX_VALUE)
+    public void onServerPreConnect(final ServerPreConnectEvent event) {
+        final Player player = event.getPlayer();
+        if (this.blocked.remove(player) || !player.isActive()) {
+            event.setResult(ServerPreConnectEvent.ServerResult.denied());
+        }
     }
 
     @Override
