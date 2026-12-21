@@ -20,20 +20,15 @@ package io.github.mlekodev.sentinel.api.event;
 import io.github.mlekodev.sentinel.api.risk.RiskScore;
 import java.net.InetAddress;
 import java.util.UUID;
-import org.bukkit.event.Cancellable;
-import org.bukkit.event.Event;
-import org.bukkit.event.HandlerList;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Fired asynchronously when Sentinel decides a connection or player is automated.
+ * Fired, off the main thread, when Sentinel decides a connection or player is automated.
  *
  * <p>Cancelling the event suppresses Sentinel's configured punishment, but not the detection
  * itself: the decision is still logged.
  */
-public final class BotDetectedEvent extends Event implements Cancellable {
-
-    private static final HandlerList HANDLERS = new HandlerList();
+public final class BotDetectedEvent implements Cancellable {
 
     /** Where in the pipeline the bot was caught. */
     public enum Stage {
@@ -61,7 +56,6 @@ public final class BotDetectedEvent extends Event implements Cancellable {
             final Stage stage,
             final String reason,
             final RiskScore risk) {
-        super(true);
         this.uniqueId = uniqueId;
         this.username = username;
         this.address = address;
@@ -103,14 +97,5 @@ public final class BotDetectedEvent extends Event implements Cancellable {
     @Override
     public void setCancelled(final boolean cancel) {
         this.cancelled = cancel;
-    }
-
-    @Override
-    public HandlerList getHandlers() {
-        return HANDLERS;
-    }
-
-    public static HandlerList getHandlerList() {
-        return HANDLERS;
     }
 }

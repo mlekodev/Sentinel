@@ -77,7 +77,6 @@ import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -288,8 +287,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         this.plugin.getSLF4JLogger().info("Limbo: {} passed in {} ms (risk {})", name(), millis, this.risk.value());
         if (uniqueId != null && this.channel.remoteAddress() instanceof final InetSocketAddress remote) {
-            Bukkit.getPluginManager()
-                    .callEvent(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), this.risk));
+            this.plugin.events().post(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), this.risk));
         }
     }
 

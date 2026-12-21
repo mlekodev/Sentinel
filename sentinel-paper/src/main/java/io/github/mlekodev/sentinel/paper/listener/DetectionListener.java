@@ -258,7 +258,7 @@ public final class DetectionListener implements Listener {
             }
             final BotDetectedEvent event =
                     new BotDetectedEvent(id, player.getName(), address.getAddress(), stage, reason, RiskScore.of(risk));
-            Bukkit.getPluginManager().callEvent(event);
+            this.plugin.events().post(event);
             if (event.isCancelled()) {
                 return;
             }

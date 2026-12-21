@@ -23,7 +23,6 @@ import io.github.mlekodev.sentinel.common.network.NetworkFilter;
 import io.github.mlekodev.sentinel.paper.SentinelPlugin;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -56,7 +55,7 @@ public final class NetworkListener implements Listener {
                 BotDetectedEvent.Stage.NETWORK_FILTER,
                 verdict.reason(),
                 RiskScore.CERTAIN);
-        Bukkit.getPluginManager().callEvent(detected);
+        this.plugin.events().post(detected);
         if (detected.isCancelled()) {
             return;
         }

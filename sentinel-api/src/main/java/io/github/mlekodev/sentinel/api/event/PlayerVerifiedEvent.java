@@ -20,13 +20,9 @@ package io.github.mlekodev.sentinel.api.event;
 import io.github.mlekodev.sentinel.api.risk.RiskScore;
 import java.net.InetAddress;
 import java.util.UUID;
-import org.bukkit.event.Event;
-import org.bukkit.event.HandlerList;
 
-/** Fired asynchronously when a connection passes the limbo and, if required, the captcha. */
-public final class PlayerVerifiedEvent extends Event {
-
-    private static final HandlerList HANDLERS = new HandlerList();
+/** Fired, off the main thread, when a connection passes the limbo and, if required, the captcha. */
+public final class PlayerVerifiedEvent {
 
     private final UUID uniqueId;
     private final String username;
@@ -35,7 +31,6 @@ public final class PlayerVerifiedEvent extends Event {
 
     public PlayerVerifiedEvent(
             final UUID uniqueId, final String username, final InetAddress address, final RiskScore risk) {
-        super(true);
         this.uniqueId = uniqueId;
         this.username = username;
         this.address = address;
@@ -57,14 +52,5 @@ public final class PlayerVerifiedEvent extends Event {
     /** Residual risk accumulated during verification. */
     public RiskScore risk() {
         return this.risk;
-    }
-
-    @Override
-    public HandlerList getHandlers() {
-        return HANDLERS;
-    }
-
-    public static HandlerList getHandlerList() {
-        return HANDLERS;
     }
 }

@@ -28,6 +28,7 @@ import io.github.mlekodev.sentinel.common.captcha.RotationCaptcha;
 import io.github.mlekodev.sentinel.common.captcha.TemporalCaptcha;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
+import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
 import io.github.mlekodev.sentinel.common.i18n.Language;
 import io.github.mlekodev.sentinel.common.i18n.LanguageLoader;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
@@ -73,6 +74,8 @@ public final class SentinelPlugin extends JavaPlugin {
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
     private final Statistics statistics = Statistics.system();
     private final Throttle throttle = Throttle.system();
+    private final SimpleEventBus events = new SimpleEventBus((event, error) -> getSLF4JLogger()
+            .warn("A listener failed while handling {}", event.getClass().getSimpleName(), error));
 
     private volatile SentinelConfig config = new SentinelConfig();
     private Messages messages;
@@ -102,7 +105,7 @@ public final class SentinelPlugin extends JavaPlugin {
             throw new IllegalStateException("Could not load Sentinel configuration", exception);
         }
 
-        this.api = new SentinelImpl(this.attack, this.verified);
+        this.api = new SentinelImpl(this.attack, this.verified, this.events);
         SentinelProvider.register(this.api);
         this.api.checks().register(new TeleportEchoCheck());
         this.api.checks().register(new ChunkBatchCheck());
@@ -280,6 +283,11 @@ public final class SentinelPlugin extends JavaPlugin {
             }
             return AsnClassifier.load(in);
         }
+    }
+
+    /** Where Sentinel's API events are posted. */
+    public SimpleEventBus events() {
+        return this.events;
     }
 
     public Statistics statistics() {

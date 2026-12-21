@@ -19,6 +19,7 @@ package io.github.mlekodev.sentinel.api;
 
 import io.github.mlekodev.sentinel.api.captcha.CaptchaRegistry;
 import io.github.mlekodev.sentinel.api.check.CheckRegistry;
+import io.github.mlekodev.sentinel.api.event.EventBus;
 import io.github.mlekodev.sentinel.api.network.NetworkIntelligence;
 import java.util.UUID;
 
@@ -34,6 +35,9 @@ public interface Sentinel {
 
     /** Registry of captcha generator families. */
     CaptchaRegistry captchas();
+
+    /** Sentinel's events: {@code BotDetectedEvent} and {@code PlayerVerifiedEvent}. */
+    EventBus events();
 
     /** Offline classification of IP addresses (residential, mobile, hosting, VPN, Tor). */
     NetworkIntelligence network();

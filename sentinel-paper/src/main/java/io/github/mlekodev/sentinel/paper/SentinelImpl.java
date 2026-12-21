@@ -20,6 +20,7 @@ package io.github.mlekodev.sentinel.paper;
 import io.github.mlekodev.sentinel.api.Sentinel;
 import io.github.mlekodev.sentinel.api.network.NetworkInfo;
 import io.github.mlekodev.sentinel.api.network.NetworkIntelligence;
+import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
 import io.github.mlekodev.sentinel.common.registry.Registries;
 import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
@@ -32,11 +33,13 @@ final class SentinelImpl implements Sentinel {
     private final Registries.Captchas captchas = new Registries.Captchas();
     private final AttackState attack;
     private final VerifiedStore verified;
+    private final SimpleEventBus events;
     private volatile NetworkIntelligence network = address -> NetworkInfo.UNKNOWN;
 
-    SentinelImpl(final AttackState attack, final VerifiedStore verified) {
+    SentinelImpl(final AttackState attack, final VerifiedStore verified, final SimpleEventBus events) {
         this.attack = attack;
         this.verified = verified;
+        this.events = events;
     }
 
     void network(final NetworkIntelligence intelligence) {
@@ -51,6 +54,11 @@ final class SentinelImpl implements Sentinel {
     @Override
     public Registries.Captchas captchas() {
         return this.captchas;
+    }
+
+    @Override
+    public SimpleEventBus events() {
+        return this.events;
     }
 
     @Override
