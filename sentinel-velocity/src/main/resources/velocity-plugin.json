@@ -1,0 +1,10 @@
+{
+  "id": "sentinel",
+  "name": "Sentinel",
+  "version": "${version}",
+  "description": "Modern antibot for Velocity: network filtering, attack detection and a virtual limbo with captcha.",
+  "url": "https://github.com/mlekodev/Sentinel",
+  "authors": ["mlekodev"],
+  "dependencies": [],
+  "main": "io.github.mlekodev.sentinel.velocity.SentinelVelocity"
+}

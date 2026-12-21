@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("sentinel-api", "sentinel-common", "sentinel-paper")
+include("sentinel-api", "sentinel-common", "sentinel-paper", "sentinel-velocity")

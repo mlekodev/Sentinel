@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package io.github.mlekodev.sentinel.paper;
+package io.github.mlekodev.sentinel.common;
 
 import io.github.mlekodev.sentinel.api.Sentinel;
 import io.github.mlekodev.sentinel.api.network.NetworkInfo;
@@ -26,8 +26,8 @@ import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import java.util.UUID;
 
-/** Backs the public {@link Sentinel} API with the plugin's live services. */
-final class SentinelImpl implements Sentinel {
+/** Backs the public {@link Sentinel} API with the plugin's live services, on every platform. */
+public final class SentinelImpl implements Sentinel {
 
     private final Registries.Checks checks = new Registries.Checks();
     private final Registries.Captchas captchas = new Registries.Captchas();
@@ -36,13 +36,13 @@ final class SentinelImpl implements Sentinel {
     private final SimpleEventBus events;
     private volatile NetworkIntelligence network = address -> NetworkInfo.UNKNOWN;
 
-    SentinelImpl(final AttackState attack, final VerifiedStore verified, final SimpleEventBus events) {
+    public SentinelImpl(final AttackState attack, final VerifiedStore verified, final SimpleEventBus events) {
         this.attack = attack;
         this.verified = verified;
         this.events = events;
     }
 
-    void network(final NetworkIntelligence intelligence) {
+    public void network(final NetworkIntelligence intelligence) {
         this.network = intelligence;
     }
 

@@ -21,6 +21,7 @@ import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerCommon;
 import com.github.retrooper.packetevents.settings.PacketEventsSettings;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
+import io.github.mlekodev.sentinel.common.SentinelImpl;
 import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
 import io.github.mlekodev.sentinel.common.captcha.CountingCaptcha;
 import io.github.mlekodev.sentinel.common.captcha.GlyphsCaptcha;

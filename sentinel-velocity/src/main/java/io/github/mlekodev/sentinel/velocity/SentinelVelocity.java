@@ -1,0 +1,205 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.velocity;
+
+import com.google.inject.Inject;
+import com.velocitypowered.api.command.CommandMeta;
+import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.ProxyServer;
+import io.github.mlekodev.sentinel.api.SentinelProvider;
+import io.github.mlekodev.sentinel.common.SentinelImpl;
+import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
+import io.github.mlekodev.sentinel.common.config.ConfigLoader;
+import io.github.mlekodev.sentinel.common.config.SentinelConfig;
+import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
+import io.github.mlekodev.sentinel.common.i18n.LanguageFiles;
+import io.github.mlekodev.sentinel.common.i18n.Translator;
+import io.github.mlekodev.sentinel.common.network.AsnClassifier;
+import io.github.mlekodev.sentinel.common.network.NetworkService;
+import io.github.mlekodev.sentinel.common.state.AttackState;
+import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
+import io.github.mlekodev.sentinel.common.state.VerifiedStore;
+import io.github.mlekodev.sentinel.common.stats.Statistics;
+import io.github.mlekodev.sentinel.velocity.command.SentinelCommand;
+import io.github.mlekodev.sentinel.velocity.listener.AttackMonitor;
+import io.github.mlekodev.sentinel.velocity.listener.NetworkListener;
+import io.github.mlekodev.sentinel.velocity.listener.UpdateNotifier;
+import io.github.mlekodev.sentinel.velocity.message.Messages;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+/** Velocity entry point: wires configuration, translations, state, listeners and commands. */
+public final class SentinelVelocity {
+
+    private final ProxyServer proxy;
+    private final Logger logger;
+    private final Path dataDirectory;
+
+    private final AttackState attack = new AttackState();
+    private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
+    private final Statistics statistics = Statistics.system();
+    private final SimpleEventBus events;
+
+    private volatile SentinelConfig config = new SentinelConfig();
+    private @Nullable Messages messages;
+    private @Nullable SentinelImpl api;
+    private @Nullable NetworkService network;
+    private @Nullable CaptchaSeed captchaSeed;
+    private @Nullable AttackMonitor attackMonitor;
+    private @Nullable UpdateNotifier updates;
+
+    @Inject
+    public SentinelVelocity(final ProxyServer proxy, final Logger logger, @DataDirectory final Path dataDirectory) {
+        this.proxy = proxy;
+        this.logger = logger;
+        this.dataDirectory = dataDirectory;
+        this.events = new SimpleEventBus((event, error) -> logger.warn(
+                "A listener failed while handling {}", event.getClass().getSimpleName(), error));
+    }
+
+    @Subscribe
+    public void onInitialize(final ProxyInitializeEvent event) {
+        try {
+            this.config = ConfigLoader.load(this.dataDirectory.resolve("config.yml"));
+            this.messages = new Messages(
+                    this.proxy, loadTranslator(), this.config.defaultLanguage, this.config.usePlayerLanguage);
+            this.network = new NetworkService(this.dataDirectory.resolve("data"), AsnClassifier.bundled(), this.logger);
+        } catch (final IOException exception) {
+            throw new IllegalStateException("Could not start Sentinel", exception);
+        }
+
+        this.api = new SentinelImpl(this.attack, this.verified, this.events);
+        SentinelProvider.register(this.api);
+        this.captchaSeed = CaptchaSeed.everyMinutes(Math.max(1, this.config.captcha.seedRotationMinutes));
+        this.network.configure(this.config.network);
+        this.api.network(this.network);
+
+        this.proxy.getEventManager().register(this, new NetworkListener(this));
+        this.attackMonitor = new AttackMonitor(this);
+        this.proxy.getEventManager().register(this, this.attackMonitor);
+        this.attackMonitor.start();
+        this.updates = new UpdateNotifier(this);
+        this.proxy.getEventManager().register(this, this.updates);
+        this.updates.configure(this.config.updates);
+
+        final CommandMeta meta = this.proxy
+                .getCommandManager()
+                .metaBuilder("sentinel")
+                .aliases("antibot")
+                .plugin(this)
+                .build();
+        this.proxy.getCommandManager().register(meta, SentinelCommand.create(this));
+    }
+
+    @Subscribe
+    public void onShutdown(final ProxyShutdownEvent event) {
+        if (this.attackMonitor != null) {
+            this.attackMonitor.stop();
+        }
+        if (this.updates != null) {
+            this.updates.shutdown();
+        }
+        if (this.network != null) {
+            this.network.shutdown();
+        }
+        if (this.api != null) {
+            SentinelProvider.unregister(this.api);
+        }
+    }
+
+    /** Reloads {@code config.yml} and all languages. */
+    public void reload() throws IOException {
+        final SentinelConfig newConfig = ConfigLoader.load(this.dataDirectory.resolve("config.yml"));
+        messages().update(loadTranslator(), newConfig.defaultLanguage, newConfig.usePlayerLanguage);
+        network().configure(newConfig.network);
+        if (this.updates != null) {
+            this.updates.configure(newConfig.updates);
+        }
+        this.config = newConfig;
+    }
+
+    private Translator loadTranslator() throws IOException {
+        return LanguageFiles.load(this.dataDirectory.resolve("lang"), this.logger);
+    }
+
+    public ProxyServer proxy() {
+        return this.proxy;
+    }
+
+    public Logger logger() {
+        return this.logger;
+    }
+
+    /** The version from {@code velocity-plugin.json}. */
+    public String version() {
+        return this.proxy
+                .getPluginManager()
+                .ensurePluginContainer(this)
+                .getDescription()
+                .getVersion()
+                .orElse("unknown");
+    }
+
+    public SentinelConfig sentinelConfig() {
+        return this.config;
+    }
+
+    public Messages messages() {
+        if (this.messages == null) {
+            throw new IllegalStateException("Sentinel is not initialised");
+        }
+        return this.messages;
+    }
+
+    public NetworkService network() {
+        if (this.network == null) {
+            throw new IllegalStateException("Sentinel is not initialised");
+        }
+        return this.network;
+    }
+
+    public AttackState attack() {
+        return this.attack;
+    }
+
+    public VerifiedStore verified() {
+        return this.verified;
+    }
+
+    public Statistics statistics() {
+        return this.statistics;
+    }
+
+    public SimpleEventBus events() {
+        return this.events;
+    }
+
+    /** The rotating secret seed behind every captcha style. */
+    public CaptchaSeed captchaSeed() {
+        if (this.captchaSeed == null) {
+            throw new IllegalStateException("Sentinel is not initialised");
+        }
+        return this.captchaSeed;
+    }
+}
