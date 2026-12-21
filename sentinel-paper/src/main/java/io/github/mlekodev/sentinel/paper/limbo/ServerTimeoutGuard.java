@@ -19,9 +19,7 @@ package io.github.mlekodev.sentinel.paper.limbo;
 
 import io.netty.channel.Channel;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -43,8 +41,6 @@ final class ServerTimeoutGuard {
     private static final String CONNECTION_HANDLER = "packet_handler";
     private static final String CLOSED_TIME_FIELD = "closedListenerTime";
     private static final AtomicBoolean WARNED = new AtomicBoolean();
-
-    private static volatile @Nullable Method millis;
 
     private ServerTimeoutGuard() {}
 
@@ -89,13 +85,12 @@ final class ServerTimeoutGuard {
         throw new NoSuchFieldException(CLOSED_TIME_FIELD + " on " + start.getName());
     }
 
-    /** The server's own clock ({@code Util.getMillis()}), which the deadline is compared against. */
-    private static long now() throws ReflectiveOperationException {
-        Method method = millis;
-        if (method == null) {
-            method = Class.forName("net.minecraft.Util").getMethod("getMillis");
-            millis = method;
-        }
-        return (long) method.invoke(null);
+    /**
+     * The server's own clock. {@code Util.getMillis()} is {@code System.nanoTime() / 1_000_000}; reading it directly
+     * avoids naming the class, which moved between Minecraft versions ({@code net.minecraft.Util} became
+     * {@code net.minecraft.util.Util} in 1.21.11).
+     */
+    private static long now() {
+        return System.nanoTime() / 1_000_000L;
     }
 }

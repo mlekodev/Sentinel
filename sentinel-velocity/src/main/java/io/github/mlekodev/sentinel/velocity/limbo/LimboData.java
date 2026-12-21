@@ -107,7 +107,11 @@ final class LimboData {
         return this.registries.getOrDefault(registry, List.of()).indexOf(entry);
     }
 
-    /** The registries a client of this version synchronizes, as names only. */
+    /**
+     * The registries a client of this version synchronizes, as names only.
+     *
+     * @throws IllegalStateException if PacketEvents changed its internals; callers skip the limbo then
+     */
     List<WrapperConfigServerRegistryData> registryPackets() {
         final Set<String> synced = synchronizedRegistries();
         final List<WrapperConfigServerRegistryData> packets = new ArrayList<>();

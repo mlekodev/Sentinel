@@ -38,6 +38,7 @@ import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperCon
 import com.github.retrooper.packetevents.wrapper.configuration.client.WrapperConfigClientSettings;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerConfigurationEnd;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerDisconnect;
+import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerRegistryData;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerSelectKnownPacks;
 import com.github.retrooper.packetevents.wrapper.configuration.server.WrapperConfigServerUpdateEnabledFeatures;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTeleportConfirm;
@@ -105,10 +106,12 @@ final class LimboSession {
     private final Player player;
     private final User user;
     private final Channel channel;
-    private final Continuation continuation;
+    private @Nullable Continuation continuation;
     private final Consumer<Player> block;
     private final ClientVersion version;
-    private final LimboData data;
+    private final List<WrapperConfigServerRegistryData> registryPackets;
+    private final ConfigurationTags tagsPacket;
+    private final int overworldId;
     private final ConfigurationFingerprint fingerprint = new ConfigurationFingerprint();
 
     private Phase phase = Phase.KNOWN_PACKS;
@@ -129,16 +132,31 @@ final class LimboSession {
             final Player player,
             final User user,
             final LimboData data,
-            final Consumer<Player> block,
-            final Continuation continuation) {
+            final Consumer<Player> block) {
         this.block = block;
-        this.data = data;
+        // Built up front: if PacketEvents changed, the listener sees the failure before the player is held.
+        this.registryPackets = data.registryPackets();
+        this.tagsPacket = data.tagsPacket();
+        this.overworldId = data.indexOf("minecraft:dimension_type", OVERWORLD.toString());
         this.plugin = plugin;
         this.player = player;
         this.user = user;
         this.channel = (Channel) user.getChannel();
-        this.continuation = continuation;
         this.version = user.getClientVersion();
+    }
+
+    /** Attaches the paused login event; returns this session. */
+    LimboSession begin(final Continuation paused) {
+        this.continuation = paused;
+        return this;
+    }
+
+    private void resume() {
+        final Continuation paused = this.continuation;
+        if (paused != null) {
+            this.continuation = null;
+            paused.resume();
+        }
     }
 
     Channel channel() {
@@ -184,12 +202,18 @@ final class LimboSession {
         }
     }
 
+    /** An internal error must end in a clean rejection, never in letting the player through. */
+    void error(final RuntimeException error) {
+        this.plugin.logger().warn("Limbo: internal error for {}, closing the connection", name(), error);
+        fail("internal-error");
+    }
+
     /** The channel closed; resume Velocity so it can clean up the player. */
     void onClose() {
         if (this.phase != Phase.DONE) {
             finish();
             this.block.accept(this.player);
-            this.continuation.resume();
+            resume();
         }
     }
 
@@ -227,10 +251,10 @@ final class LimboSession {
     }
 
     private void sendRegistries() {
-        for (final var packet : this.data.registryPackets()) {
+        for (final var packet : this.registryPackets) {
             this.user.sendPacketSilently(packet);
         }
-        this.user.sendPacketSilently(this.data.tagsPacket());
+        this.user.sendPacketSilently(this.tagsPacket);
         this.user.sendPacketSilently(
                 new WrapperConfigServerUpdateEnabledFeatures(Set.of(ResourceLocation.minecraft("vanilla"))));
         this.phase = Phase.FINISHING;
@@ -240,7 +264,7 @@ final class LimboSession {
     // ---- limbo --------------------------------------------------------------------------------
 
     private void enterLimbo() {
-        final int overworld = this.data.indexOf("minecraft:dimension_type", OVERWORLD.toString());
+        final int overworld = this.overworldId;
         if (overworld < 0) {
             fail("no-overworld-dimension");
             return;
@@ -420,7 +444,7 @@ final class LimboSession {
                         name(),
                         this.player.getRemoteAddress().getAddress(),
                         this.risk));
-        this.continuation.resume();
+        resume();
     }
 
     private void fail(final String reason) {
@@ -440,7 +464,7 @@ final class LimboSession {
                         RiskScore.CERTAIN));
         if (detected.isCancelled()) {
             // A listener vouched for the player; let Velocity carry on.
-            this.continuation.resume();
+            resume();
             return;
         }
         this.plugin.statistics().recordBlocked();
@@ -454,7 +478,7 @@ final class LimboSession {
         }
         this.block.accept(this.player);
         this.channel.close();
-        this.continuation.resume();
+        resume();
     }
 
     private void finish() {

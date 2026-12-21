@@ -51,6 +51,7 @@ public final class LimboListener extends PacketListenerAbstract {
     private final SentinelVelocity plugin;
     private final Map<Object, LimboSession> sessions = new ConcurrentHashMap<>();
     private final AtomicBoolean warnedNewProtocol = new AtomicBoolean();
+    private final AtomicBoolean warnedBroken = new AtomicBoolean();
     /**
      * Players the limbo rejected or who left it. Velocity carries on with the login once the paused event resumes,
      * even for a closed connection, so these must be kept away from every backend explicitly.
@@ -107,9 +108,20 @@ public final class LimboListener extends PacketListenerAbstract {
                     this.plugin.messages().render(this.plugin.messages().defaultLocale(), "disconnect.failed"));
             return null;
         }
+        final LimboSession prepared;
+        try {
+            prepared = new LimboSession(this.plugin, player, user, data, this.blocked::add);
+        } catch (final RuntimeException error) {
+            // Never hold a player in a limbo that cannot work; warn once and let the rest of Sentinel protect them.
+            if (this.warnedBroken.compareAndSet(false, true)) {
+                this.plugin
+                        .logger()
+                        .warn("Limbo: cannot build the limbo for this PacketEvents version; skipping it", error);
+            }
+            return null;
+        }
         return EventTask.withContinuation(continuation -> {
-            final LimboSession session =
-                    new LimboSession(this.plugin, player, user, data, this.blocked::add, continuation);
+            final LimboSession session = prepared.begin(continuation);
             this.sessions.put(session.channel(), session);
             session.channel()
                     .closeFuture()
@@ -140,6 +152,11 @@ public final class LimboListener extends PacketListenerAbstract {
             this.sessions.remove(event.getChannel());
             return;
         }
-        session.onClientPacket(event);
+        try {
+            session.onClientPacket(event);
+        } catch (final RuntimeException error) {
+            event.setCancelled(true);
+            session.error(error);
+        }
     }
 }
