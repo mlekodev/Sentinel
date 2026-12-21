@@ -407,6 +407,7 @@ final class LimboSession {
                 .markVerified(
                         this.player.getUniqueId(), Duration.ofDays(this.plugin.sentinelConfig().limbo.rememberDays));
         this.plugin.logger().info("Limbo: {} passed in {} ms (risk {})", name(), millis, this.risk.value());
+        this.plugin.stampVerified(this.player);
         this.plugin
                 .events()
                 .post(new PlayerVerifiedEvent(

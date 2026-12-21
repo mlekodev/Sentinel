@@ -289,6 +289,24 @@ public final class SentinelVelocity implements LimboHost {
         return this.statistics;
     }
 
+    /** Adds the signed "verified by the proxy" proof to {@code player}'s profile, when a shared secret is set. */
+    public void stampVerified(final com.velocitypowered.api.proxy.Player player) {
+        final String secret = this.config.proxy.sharedSecret;
+        if (secret.isBlank()) {
+            return;
+        }
+        final java.util.List<com.velocitypowered.api.util.GameProfile.Property> properties =
+                new java.util.ArrayList<>(player.getGameProfileProperties());
+        properties.removeIf(property ->
+                property.getName().equals(io.github.mlekodev.sentinel.common.proxy.ProxyVerification.PROPERTY));
+        properties.add(new com.velocitypowered.api.util.GameProfile.Property(
+                io.github.mlekodev.sentinel.common.proxy.ProxyVerification.PROPERTY,
+                io.github.mlekodev.sentinel.common.proxy.ProxyVerification.issue(
+                        secret, player.getUniqueId(), System.currentTimeMillis()),
+                ""));
+        player.setGameProfileProperties(properties);
+    }
+
     /** Lets {@code name} skip the limbo on their next join only. */
     public void grantPass(final String name) {
         this.namePasses.add(name.toLowerCase(Locale.ROOT));

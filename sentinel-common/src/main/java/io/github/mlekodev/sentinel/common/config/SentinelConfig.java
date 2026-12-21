@@ -48,6 +48,16 @@ public final class SentinelConfig {
     public Detection detection = new Detection();
     public AttackMode attackMode = new AttackMode();
     public Updates updates = new Updates();
+    public Proxy proxy = new Proxy();
+
+    @ConfigSerializable
+    public static final class Proxy {
+        @Comment("Only for a Paper server behind a Velocity proxy that also runs Sentinel.\n"
+                + "Put the same long random text here on the proxy and on every backend. Players the proxy\n"
+                + "already checked then skip the check on the backend. Leave empty to always check here.\n"
+                + "Keep it secret, like the Velocity forwarding secret.")
+        public String sharedSecret = "";
+    }
 
     @ConfigSerializable
     public static final class Updates {

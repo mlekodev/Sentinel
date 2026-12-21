@@ -121,6 +121,9 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
         this.network.configure(this.config.network);
         this.api.network(this.network);
         getServer().getPluginManager().registerEvents(new NetworkListener(this), this);
+        getServer()
+                .getPluginManager()
+                .registerEvents(new io.github.mlekodev.sentinel.paper.listener.ProxyTrustListener(this), this);
         this.detection = new DetectionListener(this);
         this.detection.start();
         this.attackMonitor = new AttackMonitor(this);
