@@ -10,6 +10,9 @@ dependencies {
     implementation(project(":sentinel-common"))
     compileOnly(libs.velocity.api)
     compileOnly(libs.netty.transport) // Provided by the proxy.
+    // Installed by the operator as its own plugin, like on Paper: it follows Velocity and Minecraft updates
+    // on its own schedule, so new client versions only need a newer PacketEvents jar.
+    compileOnly(libs.packetevents.api)
 }
 
 tasks {
@@ -37,6 +40,9 @@ tasks {
     jar { archiveClassifier = "plain" }
     runVelocity {
         velocityVersion(libs.versions.velocity.get())
+        downloadPlugins {
+            modrinth("packetevents", libs.versions.packetevents.get() + "+velocity")
+        }
     }
     processResources {
         val props = mapOf("version" to project.version)

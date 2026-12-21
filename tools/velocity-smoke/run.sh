@@ -27,6 +27,14 @@ echo "Velocity $version: $url"
 mkdir -p "$work/plugins"
 curl -fsSLo "$work/velocity.jar" "$url"
 cp "$jar" "$work/plugins/"
+# Sentinel needs PacketEvents as its own plugin; always test against its newest Velocity release.
+pe_url="$(curl -fsS -H 'User-Agent: Sentinel-Antibot' \
+  'https://api.modrinth.com/v2/project/packetevents/version?loaders=%5B%22velocity%22%5D' | python3 -I -c '
+import json, sys
+release = json.load(sys.stdin)[0]
+print(next(f["url"] for f in release["files"] if not f["filename"].endswith("-sources.jar")))')"
+echo "PacketEvents: $pe_url"
+curl -fsSLo "$work/plugins/packetevents.jar" "$pe_url"
 port=25599
 
 (cd "$work" && exec java -Xmx512m -jar velocity.jar > log.txt 2>&1 < /dev/null) &
@@ -56,6 +64,7 @@ cat "$work/log.txt"
 
 fail=0
 grep -q "Loaded plugin sentinel" "$work/log.txt" || { echo "FAIL: Sentinel did not load"; fail=1; }
+grep -q "Loaded plugin packetevents" "$work/log.txt" || { echo "FAIL: PacketEvents did not load"; fail=1; }
 grep -q "Could not hook into Velocity" "$work/log.txt" && { echo "FAIL: packet limiter hook failed"; fail=1; }
 grep -qE "Exception|Error" <(grep -i -A3 "sentinel" "$work/log.txt") && { echo "FAIL: Sentinel logged an error"; fail=1; }
 exit "$fail"
