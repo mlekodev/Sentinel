@@ -94,7 +94,7 @@ Switches on at 15 joins per second and off after 60 quiet seconds. You can also 
 ### Paper
 
 1. Run Paper 1.20.6 or newer on Java 21.
-2. Download `Sentinel-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into `plugins/`. PacketEvents is bundled.
+2. Download `Sentinel-Paper-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into `plugins/`. PacketEvents is bundled.
 3. Start the server. `config.yml` and `lang/` appear in `plugins/Sentinel/`.
 
 ViaVersion and ViaBackwards are supported and optional.
@@ -186,7 +186,7 @@ sentinel.events().subscribe(PlayerVerifiedEvent.class, event -> { /* ... */ });
 ## Build
 
 ```sh
-./gradlew build                          # Sentinel-<version>.jar and Sentinel-Velocity-<version>.jar
+./gradlew build                          # Sentinel-Paper-<version>.jar and Sentinel-Velocity-<version>.jar
 ./gradlew :sentinel-paper:runServer      # test server on 1.20.6 with ViaVersion
 ./gradlew :sentinel-velocity:runVelocity # test proxy
 ```

@@ -35,7 +35,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Sentinel-Paper
-          path: sentinel-paper/build/libs/Sentinel-*.jar
+          path: sentinel-paper/build/libs/Sentinel-Paper-*.jar
           if-no-files-found: error
 
       - name: Upload Velocity jar

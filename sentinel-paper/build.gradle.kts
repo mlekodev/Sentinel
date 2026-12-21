@@ -30,7 +30,7 @@ dependencies {
 
 tasks {
     shadowJar {
-        archiveBaseName = "Sentinel"
+        archiveBaseName = "Sentinel-Paper"
         archiveClassifier = ""
         val base = "io.github.mlekodev.sentinel.libs"
         relocate("org.spongepowered.configurate", "$base.configurate")
