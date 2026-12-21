@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package io.github.mlekodev.sentinel.paper.limbo;
+package io.github.mlekodev.sentinel.common.limbo;
 
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
@@ -27,13 +27,13 @@ import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /** {@link CheckContext} for one limbo connection; packets are sent silently through PacketEvents. */
-final class LimboContext implements CheckContext {
+public final class LimboContext implements CheckContext {
 
     private final User user;
     private final Channel channel;
     private final RandomGenerator random;
 
-    LimboContext(final User user, final Channel channel, final RandomGenerator random) {
+    public LimboContext(final User user, final Channel channel, final RandomGenerator random) {
         this.user = user;
         this.channel = channel;
         this.random = random;

@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package io.github.mlekodev.sentinel.paper.limbo;
+package io.github.mlekodev.sentinel.common.limbo;
 
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
@@ -32,7 +32,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSy
 import io.github.mlekodev.sentinel.api.captcha.CaptchaChallenge;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaStyle;
-import io.github.mlekodev.sentinel.paper.SentinelPlugin;
 import io.netty.channel.Channel;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -53,10 +52,10 @@ import org.jspecify.annotations.Nullable;
  * never reach the server. A wrong answer draws a completely new challenge, so retrying the same image is
  * pointless. Challenges render off the network thread; everything else runs on the channel's event loop.
  */
-final class CaptchaStage {
+public final class CaptchaStage {
 
     /** Receives the outcome; called on the event loop, at most once. */
-    interface Listener {
+    public interface Listener {
         void solved();
 
         void failed(String reason);
@@ -72,7 +71,7 @@ final class CaptchaStage {
     /** Keeps the client from timing out while the player reads the map. */
     private static final long KEEP_ALIVE_MILLIS = 10_000;
 
-    private final SentinelPlugin plugin;
+    private final LimboHost plugin;
     private final User user;
     private final Channel channel;
     private final String locale;
@@ -89,8 +88,8 @@ final class CaptchaStage {
     private @Nullable ScheduledFuture<?> animation;
     private @Nullable ScheduledFuture<?> keepAlive;
 
-    CaptchaStage(
-            final SentinelPlugin plugin,
+    public CaptchaStage(
+            final LimboHost plugin,
             final User user,
             final Channel channel,
             final String locale,
@@ -110,7 +109,7 @@ final class CaptchaStage {
     }
 
     /** Returns the registered generators of every family enabled in the config. */
-    static List<CaptchaGenerator> available(final SentinelPlugin plugin) {
+    public static List<CaptchaGenerator> available(final LimboHost plugin) {
         final List<CaptchaGenerator> found = new ArrayList<>();
         for (final String id : plugin.sentinelConfig().captcha.families) {
             plugin.captchas().get(id).ifPresent(found::add);
@@ -118,7 +117,7 @@ final class CaptchaStage {
         return found;
     }
 
-    void start() {
+    public void start() {
         this.attemptsLeft = Math.max(1, this.plugin.sentinelConfig().captcha.attempts);
         final ItemStack map = ItemStack.builder()
                 .type(ItemTypes.FILLED_MAP)
@@ -138,14 +137,14 @@ final class CaptchaStage {
     }
 
     /** Handles a play packet from the client; only chat messages matter. */
-    void onPacket(final PacketReceiveEvent event) {
+    public void onPacket(final PacketReceiveEvent event) {
         if (event.getPacketType() == PacketType.Play.Client.CHAT_MESSAGE) {
             answer(new WrapperPlayClientChatMessage(event).getMessage());
         }
     }
 
     /** Stops animations and keep-alives; idempotent. */
-    void stop() {
+    public void stop() {
         this.finished = true;
         stopAnimation();
         if (this.keepAlive != null) {
@@ -169,12 +168,10 @@ final class CaptchaStage {
             this.listener.failed("captcha-failed");
             return;
         }
-        chat(this.plugin
-                .messages()
-                .render(
-                        this.locale,
-                        "captcha.attempts-left",
-                        Placeholder.unparsed("attempts", String.valueOf(this.attemptsLeft))));
+        chat(this.plugin.render(
+                this.locale,
+                "captcha.attempts-left",
+                Placeholder.unparsed("attempts", String.valueOf(this.attemptsLeft))));
         next();
     }
 
@@ -235,9 +232,9 @@ final class CaptchaStage {
         final List<TagResolver> resolvers = new ArrayList<>();
         // Argument values are translation keys (for example a colour name) resolved in the player's language.
         current.promptArgs()
-                .forEach((name, value) -> resolvers.add(
-                        Placeholder.component(name, this.plugin.messages().render(this.locale, value))));
-        return this.plugin.messages().render(this.locale, current.promptKey(), resolvers.toArray(TagResolver[]::new));
+                .forEach((name, value) ->
+                        resolvers.add(Placeholder.component(name, this.plugin.render(this.locale, value))));
+        return this.plugin.render(this.locale, current.promptKey(), resolvers.toArray(TagResolver[]::new));
     }
 
     private void chat(final Component message) {

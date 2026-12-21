@@ -32,6 +32,7 @@ import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
 import io.github.mlekodev.sentinel.common.i18n.LanguageFiles;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
+import io.github.mlekodev.sentinel.common.limbo.LimboHost;
 import io.github.mlekodev.sentinel.common.limbo.check.ChunkBatchCheck;
 import io.github.mlekodev.sentinel.common.limbo.check.RotationContinuityCheck;
 import io.github.mlekodev.sentinel.common.limbo.check.TeleportEchoCheck;
@@ -60,7 +61,7 @@ import java.util.List;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Plugin entry point: wires configuration, translations, state and commands. */
-public final class SentinelPlugin extends JavaPlugin {
+public final class SentinelPlugin extends JavaPlugin implements LimboHost {
 
     private final AttackState attack = new AttackState();
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
@@ -183,6 +184,15 @@ public final class SentinelPlugin extends JavaPlugin {
         return getDataFolder().toPath();
     }
 
+    @Override
+    public net.kyori.adventure.text.Component render(
+            final String locale,
+            final String key,
+            final net.kyori.adventure.text.minimessage.tag.resolver.TagResolver... placeholders) {
+        return this.messages.render(locale, key, placeholders);
+    }
+
+    @Override
     public SentinelConfig sentinelConfig() {
         return this.config;
     }
@@ -204,11 +214,13 @@ public final class SentinelPlugin extends JavaPlugin {
         return this.api.checks();
     }
 
+    @Override
     public Registries.Captchas captchas() {
         return this.api.captchas();
     }
 
     /** The rotating secret seed behind every captcha style. */
+    @Override
     public CaptchaSeed captchaSeed() {
         return this.captchaSeed;
     }
