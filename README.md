@@ -197,4 +197,4 @@ sentinel.events().subscribe(PlayerVerifiedEvent.class, event -> { /* ... */ });
 
 ## License
 
-[GPL-3.0](LICENSE). Questions and bug reports: [Discord](https://discord.gg/getsentinel) or [getsentinel.xyz](https://getsentinel.xyz/).
+[GPL-3.0](LICENSE). Questions and bug reports: [Discord](https://discord.gg/23tAVy2ye) or [getsentinel.xyz](https://getsentinel.xyz/).
