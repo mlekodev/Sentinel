@@ -14,6 +14,8 @@ dependencies {
     compileOnlyApi(libs.slf4j.api)
     compileOnlyApi(libs.gson)
     compileOnlyApi(libs.netty.transport)
+    // Limbo checks speak PacketEvents; each platform jar bundles and relocates it together with this module.
+    compileOnlyApi(libs.packetevents.api)
     testImplementation(libs.adventure.minimessage)
     testImplementation(libs.slf4j.api)
     testImplementation(libs.netty.transport)
