@@ -31,20 +31,30 @@ import io.github.mlekodev.sentinel.api.SentinelProvider;
 import io.github.mlekodev.sentinel.common.SentinelImpl;
 import io.github.mlekodev.sentinel.common.ban.BanList;
 import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
+import io.github.mlekodev.sentinel.common.captcha.CountingCaptcha;
+import io.github.mlekodev.sentinel.common.captcha.GlyphsCaptcha;
+import io.github.mlekodev.sentinel.common.captcha.RotationCaptcha;
+import io.github.mlekodev.sentinel.common.captcha.TemporalCaptcha;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.event.SimpleEventBus;
 import io.github.mlekodev.sentinel.common.i18n.LanguageFiles;
 import io.github.mlekodev.sentinel.common.i18n.Translator;
+import io.github.mlekodev.sentinel.common.limbo.LimboHost;
+import io.github.mlekodev.sentinel.common.limbo.check.ChunkBatchCheck;
+import io.github.mlekodev.sentinel.common.limbo.check.RotationContinuityCheck;
+import io.github.mlekodev.sentinel.common.limbo.check.TeleportEchoCheck;
 import io.github.mlekodev.sentinel.common.limiter.Throttle;
 import io.github.mlekodev.sentinel.common.netty.ConnectionLimiter;
 import io.github.mlekodev.sentinel.common.network.AsnClassifier;
 import io.github.mlekodev.sentinel.common.network.NetworkService;
+import io.github.mlekodev.sentinel.common.registry.Registries;
 import io.github.mlekodev.sentinel.common.state.AttackState;
 import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.velocity.command.SentinelCommand;
+import io.github.mlekodev.sentinel.velocity.limbo.LimboListener;
 import io.github.mlekodev.sentinel.velocity.listener.AttackMonitor;
 import io.github.mlekodev.sentinel.velocity.listener.DetectionListener;
 import io.github.mlekodev.sentinel.velocity.listener.NetworkListener;
@@ -59,7 +69,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /** Velocity entry point: wires configuration, translations, state, listeners and commands. */
-public final class SentinelVelocity {
+public final class SentinelVelocity implements LimboHost {
 
     private final ProxyServer proxy;
     private final PluginContainer container;
@@ -121,6 +131,13 @@ public final class SentinelVelocity {
 
         this.api = new SentinelImpl(this.attack, this.verified, this.events);
         SentinelProvider.register(this.api);
+        this.api.checks().register(new TeleportEchoCheck());
+        this.api.checks().register(new ChunkBatchCheck());
+        this.api.checks().register(new RotationContinuityCheck());
+        this.api.captchas().register(new GlyphsCaptcha());
+        this.api.captchas().register(new TemporalCaptcha());
+        this.api.captchas().register(new CountingCaptcha());
+        this.api.captchas().register(new RotationCaptcha());
         this.captchaSeed = CaptchaSeed.everyMinutes(Math.max(1, this.config.captcha.seedRotationMinutes));
         this.network.configure(this.config.network);
         this.api.network(this.network);
@@ -133,6 +150,9 @@ public final class SentinelVelocity {
 
         this.proxy.getEventManager().register(this, new NetworkListener(this));
         this.proxy.getEventManager().register(this, new DetectionListener(this, this.bans));
+        final LimboListener limbo = new LimboListener(this);
+        PacketEvents.getAPI().getEventManager().registerListener(limbo);
+        this.proxy.getEventManager().register(this, limbo);
         this.attackMonitor = new AttackMonitor(this);
         this.proxy.getEventManager().register(this, this.attackMonitor);
         this.attackMonitor.start();
@@ -204,6 +224,31 @@ public final class SentinelVelocity {
                 .orElse("unknown");
     }
 
+    @Override
+    public net.kyori.adventure.text.Component render(
+            final String locale,
+            final String key,
+            final net.kyori.adventure.text.minimessage.tag.resolver.TagResolver... placeholders) {
+        return messages().render(locale, key, placeholders);
+    }
+
+    /** Limbo checks, built-in and registered by other plugins. */
+    public Registries.Checks checks() {
+        if (this.api == null) {
+            throw new IllegalStateException("Sentinel is not initialised");
+        }
+        return this.api.checks();
+    }
+
+    @Override
+    public Registries.Captchas captchas() {
+        if (this.api == null) {
+            throw new IllegalStateException("Sentinel is not initialised");
+        }
+        return this.api.captchas();
+    }
+
+    @Override
     public SentinelConfig sentinelConfig() {
         return this.config;
     }
@@ -238,7 +283,7 @@ public final class SentinelVelocity {
         return this.events;
     }
 
-    /** The rotating secret seed behind every captcha style. */
+    @Override
     public CaptchaSeed captchaSeed() {
         if (this.captchaSeed == null) {
             throw new IllegalStateException("Sentinel is not initialised");
