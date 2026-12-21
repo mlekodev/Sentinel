@@ -17,11 +17,14 @@
  */
 package io.github.mlekodev.sentinel.velocity;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.settings.PacketEventsSettings;
 import com.google.inject.Inject;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.PluginContainer;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
@@ -48,6 +51,7 @@ import io.github.mlekodev.sentinel.velocity.listener.NetworkListener;
 import io.github.mlekodev.sentinel.velocity.listener.UpdateNotifier;
 import io.github.mlekodev.sentinel.velocity.message.Messages;
 import io.github.mlekodev.sentinel.velocity.netty.ChannelHook;
+import io.github.retrooper.packetevents.velocity.factory.VelocityPacketEventsBuilder;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -58,6 +62,7 @@ import org.slf4j.Logger;
 public final class SentinelVelocity {
 
     private final ProxyServer proxy;
+    private final PluginContainer container;
     private final Logger logger;
     private final Path dataDirectory;
 
@@ -78,8 +83,13 @@ public final class SentinelVelocity {
     private @Nullable ChannelHook channelHook;
 
     @Inject
-    public SentinelVelocity(final ProxyServer proxy, final Logger logger, @DataDirectory final Path dataDirectory) {
+    public SentinelVelocity(
+            final ProxyServer proxy,
+            final PluginContainer container,
+            final Logger logger,
+            @DataDirectory final Path dataDirectory) {
         this.proxy = proxy;
+        this.container = container;
         this.logger = logger;
         this.dataDirectory = dataDirectory;
         this.bans = new BanList(dataDirectory.resolve("bans.tsv"), Clock.systemUTC());
@@ -89,6 +99,16 @@ public final class SentinelVelocity {
 
     @Subscribe
     public void onInitialize(final ProxyInitializeEvent event) {
+        // PacketEvents is bundled (relocated) inside Sentinel, so Sentinel starts it itself.
+        PacketEvents.setAPI(VelocityPacketEventsBuilder.build(
+                this.proxy,
+                this.container,
+                this.logger,
+                this.dataDirectory,
+                new PacketEventsSettings().checkForUpdates(false)));
+        PacketEvents.getAPI().load();
+        PacketEvents.getAPI().init();
+        this.logger.info("Sentinel: bundled PacketEvents ready");
         try {
             this.config = ConfigLoader.load(this.dataDirectory.resolve("config.yml"));
             this.messages = new Messages(
@@ -131,6 +151,9 @@ public final class SentinelVelocity {
 
     @Subscribe
     public void onShutdown(final ProxyShutdownEvent event) {
+        if (PacketEvents.getAPI() != null) {
+            PacketEvents.getAPI().terminate();
+        }
         if (this.channelHook != null) {
             this.channelHook.uninstall();
         }

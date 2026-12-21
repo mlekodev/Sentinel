@@ -10,9 +10,9 @@ dependencies {
     implementation(project(":sentinel-common"))
     compileOnly(libs.velocity.api)
     compileOnly(libs.netty.transport) // Provided by the proxy.
-    // Installed by the operator as its own plugin, like on Paper: it follows Velocity and Minecraft updates
-    // on its own schedule, so new client versions only need a newer PacketEvents jar.
-    compileOnly(libs.packetevents.api)
+    // Bundled and relocated, so proxy owners install only Sentinel. New Minecraft versions need a newer
+    // PacketEvents version here; Adventure, Gson, Netty and SLF4J come from the proxy.
+    implementation(libs.packetevents.velocity)
 }
 
 tasks {
@@ -24,6 +24,8 @@ tasks {
         relocate("org.yaml.snakeyaml", "$base.snakeyaml")
         relocate("io.leangen.geantyref", "$base.geantyref")
         relocate("net.kyori.option", "$base.option")
+        relocate("com.github.retrooper.packetevents", "$base.packetevents.api")
+        relocate("io.github.retrooper.packetevents", "$base.packetevents.impl")
         dependencies {
             // Provided by Velocity.
             exclude(dependency("io.netty:.*:.*"))
@@ -40,9 +42,6 @@ tasks {
     jar { archiveClassifier = "plain" }
     runVelocity {
         velocityVersion(libs.versions.velocity.get())
-        downloadPlugins {
-            modrinth("packetevents", libs.versions.packetevents.get() + "+velocity")
-        }
     }
     processResources {
         val props = mapOf("version" to project.version)
