@@ -47,6 +47,17 @@ public final class SentinelConfig {
     public Captcha captcha = new Captcha();
     public Detection detection = new Detection();
     public AttackMode attackMode = new AttackMode();
+    public Updates updates = new Updates();
+
+    @ConfigSerializable
+    public static final class Updates {
+        @Comment("Check GitHub for a new Sentinel release and tell the console and players with the\n"
+                + "sentinel.updates permission (ops by default). Sends no server data, only reads the latest release.")
+        public boolean enabled = true;
+
+        @Comment("How often to check, in hours.")
+        public int checkHours = 6;
+    }
 
     @ConfigSerializable
     public static final class PacketLimiter {

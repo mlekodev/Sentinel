@@ -49,6 +49,7 @@ import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
 import io.github.mlekodev.sentinel.paper.network.NetworkService;
+import io.github.mlekodev.sentinel.paper.update.UpdateService;
 import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
@@ -82,6 +83,7 @@ public final class SentinelPlugin extends JavaPlugin {
     private CaptchaSeed captchaSeed;
     private DetectionListener detection;
     private AttackMonitor attackMonitor;
+    private UpdateService updates;
 
     @Override
     public void onLoad() {
@@ -127,6 +129,9 @@ public final class SentinelPlugin extends JavaPlugin {
         this.detection.start();
         this.attackMonitor = new AttackMonitor(this);
         this.attackMonitor.start();
+        this.updates = new UpdateService(this);
+        getServer().getPluginManager().registerEvents(this.updates, this);
+        this.updates.configure(this.config.updates);
 
         this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this));
 
@@ -154,6 +159,9 @@ public final class SentinelPlugin extends JavaPlugin {
         if (this.network != null) {
             this.network.shutdown();
         }
+        if (this.updates != null) {
+            this.updates.shutdown();
+        }
         if (this.limiter != null) {
             this.limiter.unregister();
         }
@@ -167,6 +175,7 @@ public final class SentinelPlugin extends JavaPlugin {
         final SentinelConfig newConfig = ConfigLoader.load(dataPath().resolve("config.yml"));
         this.messages.update(loadTranslator(), newConfig.defaultLanguage, newConfig.usePlayerLanguage);
         this.network.configure(newConfig.network);
+        this.updates.configure(newConfig.updates);
         this.config = newConfig;
     }
 

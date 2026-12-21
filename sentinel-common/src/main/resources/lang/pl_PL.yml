@@ -96,6 +96,9 @@ alert:
   attack-started: "<prefix><accent>Atak botów.</accent> <text>Captcha zmieniła wygląd.</text>"
   attack-ended: "<prefix><text>Atak się skończył.</text>"
 
+update:
+  available: "<prefix><text>Jest nowa wersja <primary><latest></primary> <muted>(masz <current>)</muted>. <download><primary><u>Pobierz</u></primary></download></text>"
+
 network:
   category:
     residential: "domowej"

@@ -33,3 +33,6 @@ permissions:
   sentinel.alerts:
     description: Receive bot alerts and attack notifications.
     default: op
+  sentinel.updates:
+    description: Get told when a new Sentinel release is available.
+    default: op
