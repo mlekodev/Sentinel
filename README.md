@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/banner.png" alt="Sentinel" width="100%">
+<img src=".github/assets/banner.svg" alt="Sentinel" width="100%">
 
 <br>
 
