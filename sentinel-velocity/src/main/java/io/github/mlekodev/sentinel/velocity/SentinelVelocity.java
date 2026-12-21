@@ -26,6 +26,7 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import io.github.mlekodev.sentinel.api.SentinelProvider;
 import io.github.mlekodev.sentinel.common.SentinelImpl;
+import io.github.mlekodev.sentinel.common.ban.BanList;
 import io.github.mlekodev.sentinel.common.captcha.CaptchaSeed;
 import io.github.mlekodev.sentinel.common.config.ConfigLoader;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
@@ -42,6 +43,7 @@ import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.velocity.command.SentinelCommand;
 import io.github.mlekodev.sentinel.velocity.listener.AttackMonitor;
+import io.github.mlekodev.sentinel.velocity.listener.DetectionListener;
 import io.github.mlekodev.sentinel.velocity.listener.NetworkListener;
 import io.github.mlekodev.sentinel.velocity.listener.UpdateNotifier;
 import io.github.mlekodev.sentinel.velocity.message.Messages;
@@ -64,6 +66,7 @@ public final class SentinelVelocity {
     private final Statistics statistics = Statistics.system();
     private final Throttle throttle = Throttle.system();
     private final SimpleEventBus events;
+    private final BanList bans;
 
     private volatile SentinelConfig config = new SentinelConfig();
     private @Nullable Messages messages;
@@ -79,6 +82,7 @@ public final class SentinelVelocity {
         this.proxy = proxy;
         this.logger = logger;
         this.dataDirectory = dataDirectory;
+        this.bans = new BanList(dataDirectory.resolve("bans.tsv"), Clock.systemUTC());
         this.events = new SimpleEventBus((event, error) -> logger.warn(
                 "A listener failed while handling {}", event.getClass().getSimpleName(), error));
     }
@@ -89,6 +93,7 @@ public final class SentinelVelocity {
             this.config = ConfigLoader.load(this.dataDirectory.resolve("config.yml"));
             this.messages = new Messages(
                     this.proxy, loadTranslator(), this.config.defaultLanguage, this.config.usePlayerLanguage);
+            this.bans.load();
             this.network = new NetworkService(this.dataDirectory.resolve("data"), AsnClassifier.bundled(), this.logger);
         } catch (final IOException exception) {
             throw new IllegalStateException("Could not start Sentinel", exception);
@@ -107,6 +112,7 @@ public final class SentinelVelocity {
         this.channelHook.install(limiter::install);
 
         this.proxy.getEventManager().register(this, new NetworkListener(this));
+        this.proxy.getEventManager().register(this, new DetectionListener(this, this.bans));
         this.attackMonitor = new AttackMonitor(this);
         this.proxy.getEventManager().register(this, this.attackMonitor);
         this.attackMonitor.start();

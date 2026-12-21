@@ -1,0 +1,77 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.common.ban;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class BanListTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-21T12:00:00Z");
+
+    @Test
+    void bansSurviveReload(@TempDir final Path directory) throws Exception {
+        final Path file = directory.resolve("bans.tsv");
+        final UUID account = UUID.randomUUID();
+        final InetAddress address = InetAddress.getByName("203.0.113.7");
+        final BanList bans = new BanList(file, Clock.fixed(NOW, ZoneOffset.UTC));
+        bans.ban(account, null, "chat-wave");
+        bans.ban(address, null, "chat\twave");
+
+        final BanList reloaded = new BanList(file, Clock.fixed(NOW, ZoneOffset.UTC));
+        reloaded.load();
+
+        assertThat(reloaded.isBanned(account)).isTrue();
+        assertThat(reloaded.isBanned(address)).isTrue();
+        assertThat(reloaded.isBanned(UUID.randomUUID())).isFalse();
+    }
+
+    @Test
+    void temporaryBansExpire(@TempDir final Path directory) throws Exception {
+        final Path file = directory.resolve("bans.tsv");
+        final UUID account = UUID.randomUUID();
+        new BanList(file, Clock.fixed(NOW, ZoneOffset.UTC)).ban(account, Duration.ofMinutes(30), "nickname");
+
+        final BanList later = new BanList(file, Clock.fixed(NOW.plus(Duration.ofHours(1)), ZoneOffset.UTC));
+        later.load();
+
+        assertThat(later.isBanned(account)).isFalse();
+    }
+
+    @Test
+    void skipsMalformedLines(@TempDir final Path directory) throws Exception {
+        final Path file = directory.resolve("bans.tsv");
+        Files.writeString(file, "garbage\nip\t198.51.100.1\tnot-a-number\tx\nip\t198.51.100.2\t0\tok\n");
+
+        final BanList bans = new BanList(file, Clock.fixed(NOW, ZoneOffset.UTC));
+        bans.load();
+
+        assertThat(bans.isBanned(InetAddress.getByName("198.51.100.1"))).isFalse();
+        assertThat(bans.isBanned(InetAddress.getByName("198.51.100.2"))).isTrue();
+    }
+}

@@ -1,0 +1,147 @@
+/*
+ * Sentinel — modern antibot for Paper.
+ * Copyright (C) 2026 mlekodev
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.mlekodev.sentinel.common.ban;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Sentinel's own ban list, for platforms without one (Velocity). Accounts and addresses are banned on this
+ * server only and kept in a small tab-separated file: {@code kind, key, until (epoch ms or 0), reason}.
+ */
+public final class BanList {
+
+    private record Entry(long untilMillis, String reason) {
+
+        boolean active(final Instant now) {
+            return this.untilMillis == 0 || now.toEpochMilli() < this.untilMillis;
+        }
+    }
+
+    private static final String ACCOUNT = "account";
+    private static final String ADDRESS = "ip";
+
+    private final Path file;
+    private final Clock clock;
+    private final Map<String, Entry> accounts = new ConcurrentHashMap<>();
+    private final Map<String, Entry> addresses = new ConcurrentHashMap<>();
+
+    public BanList(final Path file, final Clock clock) {
+        this.file = file;
+        this.clock = clock;
+    }
+
+    /** Reads the file, skipping malformed lines; a missing file is an empty list. */
+    public synchronized void load() throws IOException {
+        this.accounts.clear();
+        this.addresses.clear();
+        if (Files.notExists(this.file)) {
+            return;
+        }
+        for (final String line : Files.readAllLines(this.file, StandardCharsets.UTF_8)) {
+            final String[] parts = line.split("\t", 4);
+            if (parts.length < 4) {
+                continue;
+            }
+            final long until;
+            try {
+                until = Long.parseLong(parts[2]);
+            } catch (final NumberFormatException ignored) {
+                continue;
+            }
+            final Entry entry = new Entry(until, parts[3]);
+            switch (parts[0]) {
+                case ACCOUNT -> this.accounts.put(parts[1].toLowerCase(Locale.ROOT), entry);
+                case ADDRESS -> this.addresses.put(parts[1], entry);
+                default -> {}
+            }
+        }
+    }
+
+    public boolean isBanned(final UUID account) {
+        return active(this.accounts, account.toString());
+    }
+
+    public boolean isBanned(final InetAddress address) {
+        return active(this.addresses, address.getHostAddress());
+    }
+
+    /** @param length {@code null} for a permanent ban */
+    public void ban(final UUID account, final @Nullable Duration length, final String reason) throws IOException {
+        put(this.accounts, account.toString(), length, reason);
+    }
+
+    /** @param length {@code null} for a permanent ban */
+    public void ban(final InetAddress address, final @Nullable Duration length, final String reason)
+            throws IOException {
+        put(this.addresses, address.getHostAddress(), length, reason);
+    }
+
+    private boolean active(final Map<String, Entry> entries, final String key) {
+        final Entry entry = entries.get(key);
+        return entry != null && entry.active(this.clock.instant());
+    }
+
+    private synchronized void put(
+            final Map<String, Entry> entries, final String key, final @Nullable Duration length, final String reason)
+            throws IOException {
+        final long until =
+                length == null ? 0 : this.clock.instant().plus(length).toEpochMilli();
+        entries.put(key, new Entry(until, reason.replace('\t', ' ').replace('\n', ' ')));
+        save();
+    }
+
+    /** Writes every active entry atomically; expired ones are dropped. */
+    private void save() throws IOException {
+        final Instant now = this.clock.instant();
+        final List<String> lines = new ArrayList<>();
+        this.accounts.forEach((key, entry) -> {
+            if (entry.active(now)) {
+                lines.add(String.join("\t", ACCOUNT, key, Long.toString(entry.untilMillis()), entry.reason()));
+            }
+        });
+        this.addresses.forEach((key, entry) -> {
+            if (entry.active(now)) {
+                lines.add(String.join("\t", ADDRESS, key, Long.toString(entry.untilMillis()), entry.reason()));
+            }
+        });
+        final Path parent = this.file.toAbsolutePath().getParent();
+        Files.createDirectories(parent);
+        final Path temp = Files.createTempFile(parent, "bans", ".part");
+        try {
+            Files.write(temp, lines, StandardCharsets.UTF_8);
+            Files.move(temp, this.file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+}
