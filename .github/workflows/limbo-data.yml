@@ -1,0 +1,33 @@
+name: Limbo data
+
+# The Velocity limbo ships registry and tag names per Minecraft version, generated from Mojang's server jars.
+# This fails when a new release is out (or the data drifted), so the data is regenerated before players hit it.
+on:
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['tools/limbo-data/**', 'sentinel-velocity/src/main/resources/limbo/**']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Data matches every release since 1.20.5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate
+        run: python3 -I tools/limbo-data/generate.py "$RUNNER_TEMP/jars" sentinel-velocity/src/main/resources/limbo
+      - name: Compare
+        run: |
+          git add -N sentinel-velocity/src/main/resources/limbo
+          if ! git diff --quiet -- sentinel-velocity/src/main/resources/limbo; then
+            git diff --stat -- sentinel-velocity/src/main/resources/limbo
+            echo "::error::Limbo data is out of date. Run tools/limbo-data/generate.py and release Sentinel."
+            exit 1
+          fi

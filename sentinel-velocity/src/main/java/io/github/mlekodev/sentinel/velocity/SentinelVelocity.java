@@ -172,6 +172,11 @@ public final class SentinelVelocity implements LimboHost {
                 .plugin(this)
                 .build();
         this.proxy.getCommandManager().register(meta, SentinelCommand.create(this));
+        if (this.proxy.getPluginManager().getPlugin("luckperms").isEmpty()) {
+            // Velocity has no operators: without a permission plugin only the console may use /sentinel or get alerts.
+            this.logger.info("No permission plugin found: only the console can use /sentinel and see alerts."
+                    + " Install LuckPerms and grant sentinel.command, sentinel.alerts and sentinel.updates to staff.");
+        }
     }
 
     @Subscribe
