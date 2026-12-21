@@ -4,13 +4,14 @@
 
 <br>
 
-**Antibot for Paper 1.20.6+. Bots wait in a virtual world, real players get in.**
+**Antibot for Paper 1.20.6+ and Velocity. Bots wait in a virtual world, real players get in.**
 
 <br>
 
 [![Build](https://img.shields.io/github/actions/workflow/status/mlekodev/Sentinel/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=build&color=DC181B)](https://github.com/mlekodev/Sentinel/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/mlekodev/Sentinel?include_prereleases&style=flat-square&logo=github&color=DC181B)](https://github.com/mlekodev/Sentinel/releases)
 [![Paper](https://img.shields.io/badge/Paper-1.20.6%2B-DC181B?style=flat-square)](https://papermc.io)
+[![Velocity](https://img.shields.io/badge/Velocity-3.5%2B%20%7C%204.x-DC181B?style=flat-square)](https://papermc.io/software/velocity)
 [![Java](https://img.shields.io/badge/Java-21-DC181B?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net)
 [![License](https://img.shields.io/badge/license-GPL--3.0-DC181B?style=flat-square)](LICENSE)
 
@@ -22,7 +23,7 @@
 
 <br>
 
-Sentinel runs inside the Paper server, so you need no proxy. A new connection is held in a virtual limbo while the client answers protocol checks and solves a captcha drawn only for it. After the join, Sentinel watches chat, movement and nicknames, and bans bots that slipped through.
+Sentinel runs inside the Paper server, so you need no proxy. On a network it runs on Velocity instead, and bots never reach a backend. A new connection is held in a virtual limbo while the client answers protocol checks and solves a captcha drawn only for it. After the join, Sentinel watches chat, movement and nicknames, and bans bots that slipped through.
 
 ## The path of a connection
 
@@ -90,11 +91,26 @@ Switches on at 15 joins per second and off after 60 quiet seconds. You can also 
 
 ## Install
 
+### Paper
+
 1. Run Paper 1.20.6 or newer on Java 21.
 2. Download `Sentinel-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into `plugins/`. PacketEvents is bundled.
 3. Start the server. `config.yml` and `lang/` appear in `plugins/Sentinel/`.
 
 ViaVersion and ViaBackwards are supported and optional.
+
+### Velocity
+
+1. Run Velocity 3.5 or newer (Velocity 4.x needs Java 25).
+2. Put `Sentinel-Velocity-<version>.jar` into the proxy's `plugins/`. PacketEvents is bundled.
+3. Use `player-info-forwarding-mode = "modern"`.
+4. Install a permission plugin such as LuckPerms and give staff `sentinel.command`, `sentinel.alerts` and `sentinel.updates`. Velocity has no operators, so without it only the console can use `/sentinel`.
+
+On the proxy Sentinel runs the packet limiter, network filter, limbo and captcha, attack mode, chat-wave and nickname detection and its own ban list (`bans.tsv`, local to the proxy). Clients from 1.20.5 to the newest release go through the limbo. Movement-replay detection needs player positions, so it only runs in Sentinel for Paper.
+
+#### Proxy and backends together
+
+You only need Sentinel on the proxy. If you also run it on the backends, set the same long random `proxy.shared-secret` in both `config.yml` files. Players the proxy verified then skip the check on the backend. Without the secret the backend checks everyone again.
 
 ## Commands
 
@@ -106,7 +122,7 @@ ViaVersion and ViaBackwards are supported and optional.
 | `/sentinel lookup <ip>` | `sentinel.command.lookup` | Network category, ASN and organisation of an address |
 | `/sentinel verify <player>` | `sentinel.command.verify` | Lets a player skip limbo and captcha once |
 
-All permissions default to op.
+On Paper all permissions default to op. On Velocity grant them with a permission plugin.
 
 ## Configuration
 
@@ -141,6 +157,9 @@ detection:
 attack-mode:
   joins-per-second: 15
   cooldown-seconds: 60
+
+proxy:
+  shared-secret: ""           # same value on the proxy and every backend
 ```
 
 Behind a proxy that forwards from a public IP, set `packet-limiter.throttle-seconds: 0`.
@@ -157,14 +176,22 @@ sentinel.checks();                    // register your own limbo checks
 sentinel.captchas();                  // register your own captcha families
 ```
 
-Listen to `BotDetectedEvent` and `PlayerVerifiedEvent` for the results.
+Subscribe to the results on both platforms:
+
+```java
+sentinel.events().subscribe(BotDetectedEvent.class, event -> { /* ... */ });
+sentinel.events().subscribe(PlayerVerifiedEvent.class, event -> { /* ... */ });
+```
 
 ## Build
 
 ```sh
-./gradlew build                        # sentinel-paper/build/libs/Sentinel-<version>.jar
-./gradlew :sentinel-paper:runServer    # test server on 1.20.6 with ViaVersion
+./gradlew build                          # Sentinel-<version>.jar and Sentinel-Velocity-<version>.jar
+./gradlew :sentinel-paper:runServer      # test server on 1.20.6 with ViaVersion
+./gradlew :sentinel-velocity:runVelocity # test proxy
 ```
+
+`tools/limbo-data` regenerates the registry and tag names the proxy limbo needs from Mojang's server jars; CI checks daily that they cover the newest release.
 
 `tools/test-bots` holds Node.js bots for testing the limbo, limiter and chat detection on your own server.
 
