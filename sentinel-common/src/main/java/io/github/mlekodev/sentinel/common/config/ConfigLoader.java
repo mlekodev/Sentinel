@@ -33,7 +33,7 @@ public final class ConfigLoader {
 
     private static final String HEADER = """
             Sentinel configuration.
-            Documentation: https://github.com/mlekodev/Sentinel/tree/main/docs
+            Documentation: https://getsentinel.xyz/docs.html
             """;
 
     private static final int INDENT = 2;
