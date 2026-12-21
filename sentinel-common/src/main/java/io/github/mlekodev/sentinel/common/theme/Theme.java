@@ -18,24 +18,26 @@
 package io.github.mlekodev.sentinel.common.theme;
 
 /**
- * Sentinel's visual identity: a red, high-contrast palette exposed as MiniMessage tags.
+ * Sentinel's visual identity in chat, taken from the website's design tokens (website/DESIGN.md):
+ * a neutral grey ramp with off-white emphasis and one red accent, the checkpoint block from the logo.
  *
  * <p>Translation files reference these through the {@code <primary>}, {@code <accent>}, ...
  * placeholders rather than hard-coded hex values, so the whole look can change in one place.
+ * Tag names stay stable so server owners' own translations keep working.
  */
 public enum Theme {
-    /** Main brand red. */
-    PRIMARY("primary", "#E5383B"),
-    /** Darker red for emphasis and borders. */
-    ACCENT("accent", "#BA181B"),
-    /** Deep red for backgrounds and gradients. */
-    DEEP("deep", "#660708"),
-    /** Readable body text. */
-    TEXT("text", "#F5F3F4"),
-    /** Secondary, de-emphasised text. */
-    MUTED("muted", "#B1A7A6"),
-    /** Positive outcomes (verification passed). */
-    SUCCESS("success", "#52B788");
+    /** Emphasis: values, names and the words a player has to act on. DESIGN.md on-surface. */
+    PRIMARY("primary", "#F5F5F5"),
+    /** The only colour: bans, attack mode and the logo block. DESIGN.md tertiary. */
+    ACCENT("accent", "#DC181B"),
+    /** Separators and punctuation that should recede. DESIGN.md outline. */
+    DEEP("deep", "#525252"),
+    /** Body text, one step below emphasis so {@code <primary>} still stands out. */
+    TEXT("text", "#D4D4D4"),
+    /** Secondary text. DESIGN.md on-surface-variant. */
+    MUTED("muted", "#A3A3A3"),
+    /** Positive outcomes. Kept as a tag for existing translations; renders as emphasis, not green. */
+    SUCCESS("success", "#F5F5F5");
 
     private final String tag;
     private final String hex;
@@ -55,8 +57,11 @@ public enum Theme {
         return this.hex;
     }
 
-    /** The wordmark, white fading into brand red like the banner. */
+    /**
+     * The wordmark: the name in Unicode small capitals (renders in the default font, no resource pack needed),
+     * off-white and followed by the red block, as in the logo.
+     */
     public static String wordmark() {
-        return "<gradient:#FFFFFF:" + PRIMARY.hex + "><bold>SENTINEL</bold></gradient>";
+        return "<" + PRIMARY.hex + ">ꜱᴇɴᴛɪɴᴇʟ</" + PRIMARY.hex + "><" + ACCENT.hex + ">■</" + ACCENT.hex + ">";
     }
 }

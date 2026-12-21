@@ -1,11 +1,12 @@
 # Sentinel — polski (pl_PL). Klucze muszą odpowiadać plikowi en_US.yml.
-# Pisz krótko i prosto, tak żeby zrozumiało to dziecko.
+# Pisz krótko i prosto, tak żeby zrozumiało to dziecko. Bez wykrzykników.
+# <accent> (czerwony) tylko dla banów i trybu ataku.
 
-prefix: "<wordmark> <deep>»</deep> "
+prefix: "<wordmark> "
 
 limbo:
-  verifying: "<muted>Sprawdzamy, czy nie jesteś botem. Chwilka...</muted>"
-  passed: "<success>Gotowe!</success> <text>Miłej gry!</text>"
+  verifying: "<muted>Sprawdzamy połączenie. To potrwa kilka sekund.</muted>"
+  passed: "<success>Gotowe.</success> <text>Możesz grać.</text>"
 captcha:
   prompt:
     task:
@@ -17,9 +18,9 @@ captcha:
       odd: "<text><hint>Wpisz na czacie <primary>1., 3., 5.</primary> znak (licz od lewej). Pisz je <primary><order></primary>.</text>"
       even: "<text><hint>Wpisz na czacie <primary>2., 4., 6.</primary> znak (licz od lewej). Pisz je <primary><order></primary>.</text>"
       marked: "<text><hint>Wpisz na czacie tylko <primary>podkreślone</primary> znaki <primary><order></primary>.</text>"
-    counting: "<text><hint>Ile jest <primary><ink-a> <shape-a></primary>? A ile <primary><ink-b> <shape-b></primary>? Wpisz obie liczby na czacie, np. 3 5</text>"
+    counting: "<text><hint>Ile jest <primary><ink-a> <shape-a></primary>, a ile <primary><ink-b> <shape-b></primary>? Wpisz obie liczby na czacie, np. 3 5.</text>"
     rotation: "<text><hint>Niektóre <primary><object></primary> stoją <primary>prosto</primary>. Wpisz na czacie ich litery. Czytaj jak w książce: od lewej, rząd po rzędzie.</text>"
-  attempts-left: "<muted>Źle. Spróbuj jeszcze raz! Zostało prób: <primary><attempts></primary></muted>"
+  attempts-left: "<muted>Źle. Zostało prób: <primary><attempts></primary>.</muted>"
   order:
     forward: "od lewej do prawej"
     reverse: "od prawej do lewej"
@@ -58,7 +59,7 @@ disconnect:
   failed:
     - "<wordmark>"
     - ""
-    - "<text>Coś poszło nie tak.</text>"
+    - "<text>Nie udało się sprawdzić połączenia.</text>"
     - "<muted>Wejdź jeszcze raz. Jeśli to się powtarza, napisz do administracji.</muted>"
   network:
     - "<wordmark>"
@@ -73,27 +74,27 @@ disconnect:
   bot:
     - "<wordmark>"
     - ""
-    - "<text>To konto zostało uznane za bota.</text>"
+    - "<text>To konto uznano za bota.</text>"
 command:
   invalid-ip: "<prefix><primary><input></primary> <text>to nie jest adres IP.</text>"
-  unknown-player: "<prefix><primary>Nie ma gracza <player>.</primary>"
-  no-permission: "<prefix><primary>Nie możesz tego zrobić.</primary>"
+  unknown-player: "<prefix><text>Nie ma gracza <primary><player></primary>.</text>"
+  no-permission: "<prefix><text>Nie masz do tego uprawnień.</text>"
   reloaded: "<prefix><text>Przeładowano w <primary><ms> ms</primary>.</text>"
   attack:
-    enabled: "<prefix><text>Tryb ataku <primary>włączony</primary>.</text>"
-    disabled: "<prefix><text>Tryb ataku <success>wyłączony</success>.</text>"
+    enabled: "<prefix><text>Tryb ataku <accent>włączony</accent>.</text>"
+    disabled: "<prefix><text>Tryb ataku <primary>wyłączony</primary>.</text>"
   verify: "<prefix><text><primary><player></primary> wejdzie następnym razem bez sprawdzania.</text>"
-  lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
+  lookup: "<prefix><text><ip> <deep>→</deep> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
   status:
     - "<prefix><text>Status</text>"
     - "  <muted>Tryb ataku</muted> <primary><attack></primary>"
-    - "  <muted>Wpuszczeni / zablokowani (ostatnia minuta)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
+    - "  <muted>Wpuszczeni / zablokowani (ostatnia minuta)</muted> <primary><verified></primary> <deep>/</deep> <primary><blocked></primary>"
     - "  <muted>Teraz sprawdzani</muted> <primary><limbo></primary>"
 
 alert:
-  bot: "<prefix><primary>Ban:</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
-  attack-started: "<prefix><primary>Atak botów!</primary> <text>Captcha dostała nowy wygląd.</text>"
-  attack-ended: "<prefix><success>Atak się skończył.</success>"
+  bot: "<prefix><accent>Ban</accent> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
+  attack-started: "<prefix><accent>Atak botów.</accent> <text>Captcha zmieniła wygląd.</text>"
+  attack-ended: "<prefix><text>Atak się skończył.</text>"
 
 network:
   category:

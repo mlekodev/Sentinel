@@ -1,11 +1,12 @@
 # Sentinel — English (en_US). This file is the reference: every key must exist here.
 # Colours: <primary> <accent> <deep> <text> <muted> <success>. <prefix> renders the wordmark.
+# Keep sentences short and plain, no exclamation marks. <accent> (red) is for bans and attack mode only.
 
-prefix: "<wordmark> <deep>»</deep> "
+prefix: "<wordmark> "
 
 limbo:
-  verifying: "<muted>Checking that you are not a bot. One moment...</muted>"
-  passed: "<success>All done!</success> <text>Have fun!</text>"
+  verifying: "<muted>Checking your connection. This takes a few seconds.</muted>"
+  passed: "<success>Done.</success> <text>You can play now.</text>"
 captcha:
   prompt:
     task:
@@ -17,9 +18,9 @@ captcha:
       odd: "<text><hint>Type the <primary>1st, 3rd, 5th</primary> ones in chat (count from the left). Go <primary><order></primary>.</text>"
       even: "<text><hint>Type the <primary>2nd, 4th, 6th</primary> ones in chat (count from the left). Go <primary><order></primary>.</text>"
       marked: "<text><hint>Type only the ones with a <primary>line under them</primary> in chat, <primary><order></primary>.</text>"
-    counting: "<text><hint>How many <primary><ink-a> <shape-a></primary> can you see? And how many <primary><ink-b> <shape-b></primary>? Type both numbers in chat, like 3 5</text>"
+    counting: "<text><hint>How many <primary><ink-a> <shape-a></primary> are there, and how many <primary><ink-b> <shape-b></primary>? Type both numbers in chat, like 3 5.</text>"
     rotation: "<text><hint>Some <primary><object></primary> are <primary>standing straight</primary>. Type their letters in chat. Read like a book: from the left, row by row.</text>"
-  attempts-left: "<muted>Wrong. Try again! Tries left: <primary><attempts></primary></muted>"
+  attempts-left: "<muted>Wrong. Tries left: <primary><attempts></primary>.</muted>"
   order:
     forward: "from left to right"
     reverse: "from right to left"
@@ -58,8 +59,8 @@ disconnect:
   failed:
     - "<wordmark>"
     - ""
-    - "<text>Something went wrong.</text>"
-    - "<muted>Please join again. If it keeps happening, ask the server staff for help.</muted>"
+    - "<text>The connection check failed.</text>"
+    - "<muted>Join again. If it keeps happening, ask the server staff.</muted>"
   network:
     - "<wordmark>"
     - ""
@@ -68,7 +69,7 @@ disconnect:
   rate-limited:
     - "<wordmark>"
     - ""
-    - "<text>You tried to join too many times.</text>"
+    - "<text>Too many join attempts.</text>"
     - "<muted>Wait <primary><seconds> seconds</primary>, then join again.</muted>"
   bot:
     - "<wordmark>"
@@ -76,24 +77,24 @@ disconnect:
     - "<text>This account was marked as a bot.</text>"
 command:
   invalid-ip: "<prefix><primary><input></primary> <text>is not an IP address.</text>"
-  unknown-player: "<prefix><primary>There is no player <player>.</primary>"
-  no-permission: "<prefix><primary>You can not do that.</primary>"
+  unknown-player: "<prefix><text>There is no player <primary><player></primary>.</text>"
+  no-permission: "<prefix><text>You do not have permission to do that.</text>"
   reloaded: "<prefix><text>Reloaded in <primary><ms> ms</primary>.</text>"
   attack:
-    enabled: "<prefix><text>Attack mode <primary>enabled</primary>.</text>"
-    disabled: "<prefix><text>Attack mode <success>disabled</success>.</text>"
+    enabled: "<prefix><text>Attack mode <accent>enabled</accent>.</text>"
+    disabled: "<prefix><text>Attack mode <primary>disabled</primary>.</text>"
   verify: "<prefix><text><primary><player></primary> will join next time without the check.</text>"
-  lookup: "<prefix><text><ip> <muted>→</muted> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
+  lookup: "<prefix><text><ip> <deep>→</deep> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
   status:
     - "<prefix><text>Status</text>"
     - "  <muted>Attack mode</muted> <primary><attack></primary>"
-    - "  <muted>Let in / blocked (last minute)</muted> <primary><verified></primary> <muted>/</muted> <primary><blocked></primary>"
+    - "  <muted>Let in / blocked (last minute)</muted> <primary><verified></primary> <deep>/</deep> <primary><blocked></primary>"
     - "  <muted>Being checked now</muted> <primary><limbo></primary>"
 
 alert:
-  bot: "<prefix><primary>Banned:</primary> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
-  attack-started: "<prefix><primary>Bot attack!</primary> <text>The captcha got a new look.</text>"
-  attack-ended: "<prefix><success>The attack is over.</success>"
+  bot: "<prefix><accent>Banned</accent> <primary><player></primary> <muted>[<stage>]</muted> <text><reason></text> <muted>(<risk>)</muted>"
+  attack-started: "<prefix><accent>Bot attack.</accent> <text>The captcha changed its look.</text>"
+  attack-ended: "<prefix><text>The attack is over.</text>"
 
 network:
   category:
