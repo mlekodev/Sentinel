@@ -17,7 +17,7 @@
 
 <a href="https://getsentinel.xyz/"><img src="https://img.shields.io/badge/getsentinel.xyz-111111?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website"></a>
 <a href="https://discord.gg/getsentinel"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
-<a href="https://modrinth.com/plugin/sentinel-mlekodev"><img src="https://img.shields.io/badge/Download-DC181B?style=for-the-badge&logo=modrinth&logoColor=white" alt="Download"></a>
+<a href="https://github.com/mlekodev/Sentinel/releases"><img src="https://img.shields.io/badge/Download-DC181B?style=for-the-badge&logo=github&logoColor=white" alt="Download"></a>
 
 </div>
 
@@ -91,10 +91,12 @@ Switches on at 15 joins per second and off after 60 quiet seconds. You can also 
 
 ## Install
 
+Downloads are on [GitHub Releases](https://github.com/mlekodev/Sentinel/releases). Modrinth is coming soon.
+
 ### Paper
 
 1. Run Paper 1.20.6 or newer on Java 21.
-2. Download `Sentinel-Paper-<version>.jar` from [Modrinth](https://modrinth.com/plugin/sentinel-mlekodev) into `plugins/`. PacketEvents is bundled.
+2. Download `Sentinel-Paper-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into `plugins/`. PacketEvents is bundled.
 3. Start the server. `config.yml` and `lang/` appear in `plugins/Sentinel/`.
 
 ViaVersion and ViaBackwards are supported and optional.
@@ -102,7 +104,7 @@ ViaVersion and ViaBackwards are supported and optional.
 ### Velocity
 
 1. Run Velocity 3.5 or newer (Velocity 4.x needs Java 25).
-2. Download `Sentinel-Velocity-<version>.jar` from [Modrinth](https://modrinth.com/plugin/sentinel-mlekodev) into the proxy's `plugins/`. PacketEvents is bundled.
+2. Download `Sentinel-Velocity-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into the proxy's `plugins/`. PacketEvents is bundled.
 3. Use `player-info-forwarding-mode = "modern"`.
 4. Install a permission plugin such as LuckPerms and give staff `sentinel.command`, `sentinel.alerts` and `sentinel.updates`. Velocity has no operators, so without it only the console can use `/sentinel`.
 
