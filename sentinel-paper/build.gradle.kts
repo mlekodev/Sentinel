@@ -47,6 +47,11 @@ tasks {
         }
         // INCLUDE lets the service-file transformer see every duplicate before merging.
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
+        // PacketEvents ships its own plugin.yml; keep only Sentinel's, which is copied first. Without this the
+        // server may read PacketEvents' descriptor and fail to load the jar.
+        transform(com.github.jengelman.gradle.plugins.shadow.transformers.PreserveFirstFoundResourceTransformer::class.java) {
+            resources.add("plugin.yml")
+        }
         mergeServiceFiles()
     }
     assemble { dependsOn(shadowJar) }
