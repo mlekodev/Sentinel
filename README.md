@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src=".github/assets/banner.svg" alt="Sentinel: antibot for Paper and Velocity" width="100%">
+<img src=".github/assets/banner.svg" alt="Sentinel: antibot for Spigot, Paper and Velocity" width="100%">
 
 <br>
 
-**Antibot for Paper and Velocity. New connections are verified in a virtual limbo before they join.**
+**Antibot for Bukkit, Spigot, Paper and Velocity. New connections are verified in a virtual limbo before they join.**
 
 <br>
 
 [![Build](https://img.shields.io/github/actions/workflow/status/mlekodev/Sentinel/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=build&color=DC181B)](https://github.com/mlekodev/Sentinel/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/mlekodev/Sentinel?include_prereleases&style=flat-square&logo=github&color=DC181B)](https://github.com/mlekodev/Sentinel/releases)
-[![Paper](https://img.shields.io/badge/Paper-1.20.6%2B-DC181B?style=flat-square)](https://papermc.io)
+[![Spigot / Paper](https://img.shields.io/badge/Spigot%20%7C%20Paper-1.8.8%2B-DC181B?style=flat-square)](https://papermc.io)
 [![Velocity](https://img.shields.io/badge/Velocity-3.5%2B%20%7C%204.x-DC181B?style=flat-square)](https://papermc.io/software/velocity)
-[![Java](https://img.shields.io/badge/Java-21-DC181B?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net)
+[![Java](https://img.shields.io/badge/Java-17%2B-DC181B?style=flat-square&logo=openjdk&logoColor=white)](https://adoptium.net)
 [![License](https://img.shields.io/badge/license-GPL--3.0-DC181B?style=flat-square)](LICENSE)
 
 <a href="https://getsentinel.xyz/"><img src="https://img.shields.io/badge/getsentinel.xyz-111111?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website"></a>
@@ -25,16 +25,20 @@
 
 Sentinel is an antibot plugin for Minecraft servers and networks. It holds each new connection in a virtual limbo, runs protocol checks on the client and asks the player to solve a captcha. Connections that fail are rejected before they join.
 
-Install it on Paper to protect a single server, or on Velocity to stop bots at the proxy before they reach a backend. After the join, Sentinel keeps watching for bot behaviour and bans the accounts it detects.
+Install it on Bukkit, Spigot or Paper to protect a single server, or on Velocity to stop bots at the proxy before they reach a backend. After the join, Sentinel keeps watching for bot behaviour and bans the accounts it detects.
 
 ## Requirements
 
 | Platform | Version | Java | Minecraft clients |
 | --- | --- | --- | --- |
-| Paper | 1.20.6 or newer | 21 | Those your server accepts |
+| Bukkit, Spigot, Paper and forks | 1.8.8 or newer | 17 or newer | Those your server accepts |
 | Velocity | 3.5 or newer | 21 (25 for Velocity 4.x) | 1.20.5 or newer for limbo and captcha |
 
-PacketEvents is bundled in both jars. ViaVersion and ViaBackwards are optional on Paper.
+One jar covers every server version. PacketEvents, Adventure and the other libraries Sentinel needs are bundled in both jars. ViaVersion and ViaBackwards are optional.
+
+Servers older than 1.20.2 have no configuration phase, so the player is already in the world when the limbo starts. There Sentinel hides the player, blocks everything except the world itself, runs the checks and the captcha, and then asks the player to join again. That second join, within 10 minutes, goes straight in.
+
+Paper 1.8.8 on Java 17 drops every connection with `Unable to access address of buffer` unless you set `use-native-transport=false` in `server.properties`. This happens without Sentinel too.
 
 ## How it works
 
@@ -88,7 +92,7 @@ Offers four types: distorted text, animated characters, shape counting and pictu
 <td valign="top">
 
 <img src=".github/assets/icons/search.svg" width="20" height="20" alt=""> **In-game detection**<br>
-Finds near-identical chat messages, movement replayed across accounts and series of generated names such as `Bot_1234` and `Bot_5521`. With the default threshold, an unusual name alone does not lead to a ban. Movement detection requires Paper.
+Finds near-identical chat messages, movement replayed across accounts and series of generated names such as `Bot_1234` and `Bot_5521`. With the default threshold, an unusual name alone does not lead to a ban. Movement detection requires a Bukkit server.
 
 </td>
 <td valign="top">
@@ -104,9 +108,9 @@ Starts at 15 joins per second and ends after 60 seconds below that rate. Staff w
 
 Download the jar for your platform from [GitHub Releases](https://github.com/mlekodev/Sentinel/releases). A Modrinth page is planned.
 
-### Paper
+### Bukkit, Spigot and Paper
 
-1. Put `Sentinel-Paper-<version>.jar` in the server's `plugins/` folder.
+1. Put `Sentinel-Paper-<version>.jar` in the server's `plugins/` folder. The same jar works on Spigot and every fork.
 2. Start the server. Sentinel creates `config.yml` and `lang/` in `plugins/Sentinel/`.
 
 ### Velocity
@@ -121,6 +125,8 @@ The proxy keeps its own ban list in `bans.tsv`. Movement detection is not availa
 ### Running on both
 
 If all players use Minecraft 1.20.5 or newer, Sentinel is only needed on the proxy. Older clients skip the limbo and captcha there, so install Sentinel on the backends too if you accept them through ViaVersion.
+
+Backends can only skip players the proxy already verified on Paper, which exposes the proxy's proof before login. On Spigot backends, those players go through the limbo again.
 
 When it runs on both, set the same long, random `proxy.shared-secret` in every `config.yml` so that backends accept players the proxy has already verified. Without it, each backend verifies them again.
 
