@@ -21,6 +21,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
+import com.github.retrooper.packetevents.protocol.nbt.NBTInt;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatMessage;
@@ -139,6 +140,11 @@ public final class CaptchaStage {
         final ItemStack map = ItemStack.builder()
                 .type(ItemTypes.FILLED_MAP)
                 .amount(1)
+                // The map id lives in a different place on each era of clients; set all three and PacketEvents
+                // writes the one the client's version reads: durability up to 1.12, the "map" NBT tag on
+                // 1.13-1.20.4, the item component since 1.20.5.
+                .legacyData(this.mapId)
+                .nbt("map", new NBTInt(this.mapId))
                 .component(ComponentTypes.MAP_ID, this.mapId)
                 .build();
         this.user.sendPacketSilently(new WrapperPlayServerSetSlot(0, 0, HOTBAR_CONTAINER_SLOT, map));
