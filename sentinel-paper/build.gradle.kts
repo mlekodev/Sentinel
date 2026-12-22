@@ -16,6 +16,8 @@ dependencies {
     // Spigot has neither SLF4J nor Adventure, and 1.8 ships a Gson too old for the shared code: bundle and
     // relocate all three, so every server runs the same copies.
     implementation(libs.slf4j.api)
+    // Libraries that call LoggerFactory themselves need a provider; this one writes to the server's JUL logging.
+    runtimeOnly(libs.slf4j.jdk14)
     implementation(libs.adventure.api)
     implementation(libs.adventure.minimessage)
     implementation(libs.adventure.platform.bukkit)
