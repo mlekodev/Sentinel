@@ -119,6 +119,9 @@ final class LimboSession {
     private int spawnTeleportId;
     private boolean spawnConfirmed;
     private boolean inLimboCounted;
+    /** A {@link BotDetectedEvent} listener vouched for a failed player: skip the limbo and hand them over. */
+    private boolean vouched;
+
     private RiskScore risk = RiskScore.NONE;
     private @Nullable String locale;
     private @Nullable CheckRunner checks;
@@ -264,6 +267,13 @@ final class LimboSession {
     // ---- limbo --------------------------------------------------------------------------------
 
     private void enterLimbo() {
+        if (this.vouched) {
+            // The client just entered PLAY; send it straight back to configuration and release it on the ack.
+            this.user.setDecoderState(ConnectionState.PLAY);
+            this.user.setEncoderState(ConnectionState.PLAY);
+            returnToConfiguration();
+            return;
+        }
         final int overworld = this.overworldId;
         if (overworld < 0) {
             fail("no-overworld-dimension");
@@ -451,7 +461,8 @@ final class LimboSession {
         if (this.phase == Phase.DONE) {
             return;
         }
-        final boolean inPlay = this.phase == Phase.IN_LIMBO || this.phase == Phase.RETURNING;
+        final Phase failedIn = this.phase;
+        final boolean inPlay = failedIn == Phase.IN_LIMBO || failedIn == Phase.RETURNING;
         finish();
         final BotDetectedEvent detected = this.plugin
                 .events()
@@ -463,8 +474,7 @@ final class LimboSession {
                         reason,
                         RiskScore.CERTAIN));
         if (detected.isCancelled()) {
-            // A listener vouched for the player; let Velocity carry on.
-            resume();
+            vouch(failedIn);
             return;
         }
         this.plugin.statistics().recordBlocked();
@@ -480,6 +490,31 @@ final class LimboSession {
         this.block.accept(this.player);
         this.channel.close();
         resume();
+    }
+
+    /**
+     * A listener vouched for a player the limbo rejected. Velocity may only carry on once the client is back in
+     * configuration, so a client that is in (or entering) PLAY goes through the normal return path first.
+     */
+    private void vouch(final Phase failedIn) {
+        this.vouched = true;
+        switch (failedIn) {
+            case KNOWN_PACKS -> resume();
+            case FINISHING -> this.phase = Phase.FINISHING;
+            case IN_LIMBO -> returnToConfiguration();
+            case RETURNING -> this.phase = Phase.RETURNING;
+            case DONE -> {}
+        }
+        if (this.phase != Phase.DONE) {
+            this.deadline = this.channel
+                    .eventLoop()
+                    .schedule(
+                            () -> {
+                                this.channel.close();
+                            },
+                            10,
+                            TimeUnit.SECONDS);
+        }
     }
 
     private void finish() {
