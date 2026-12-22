@@ -24,6 +24,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
@@ -140,6 +141,12 @@ public final class LimboListener extends PacketListenerAbstract {
         if (this.blocked.remove(player) || !player.isActive()) {
             event.setResult(ServerPreConnectEvent.ServerResult.denied());
         }
+    }
+
+    /** A blocked player who never reached the server-connect step must not stay referenced forever. */
+    @Subscribe(priority = Short.MIN_VALUE)
+    public void onDisconnect(final DisconnectEvent event) {
+        this.blocked.remove(event.getPlayer());
     }
 
     @Override
