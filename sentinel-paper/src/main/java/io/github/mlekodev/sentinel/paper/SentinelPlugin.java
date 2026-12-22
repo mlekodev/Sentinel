@@ -51,26 +51,30 @@ import io.github.mlekodev.sentinel.paper.listener.DetectionListener;
 import io.github.mlekodev.sentinel.paper.listener.NetworkListener;
 import io.github.mlekodev.sentinel.paper.message.Messages;
 import io.github.mlekodev.sentinel.paper.netty.PacketLimiterInjector;
+import io.github.mlekodev.sentinel.paper.platform.JulLogger;
 import io.github.mlekodev.sentinel.paper.update.UpdateService;
 import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
-import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.List;
+import net.kyori.adventure.platform.bukkit.BukkitAudiences;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Plugin entry point: wires configuration, translations, state and commands. */
+/** Plugin entry point for Bukkit, Spigot and Paper 1.8.8+: wires configuration, translations, state and commands. */
 public final class SentinelPlugin extends JavaPlugin implements LimboHost {
 
     private final AttackState attack = new AttackState();
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
     private final Statistics statistics = Statistics.system();
     private final Throttle throttle = Throttle.system();
-    private final SimpleEventBus events = new SimpleEventBus((event, error) -> getSLF4JLogger()
-            .warn("A listener failed while handling {}", event.getClass().getSimpleName(), error));
+    private final SimpleEventBus events = new SimpleEventBus((event, error) ->
+            slf4j().warn("A listener failed while handling {}", event.getClass().getSimpleName(), error));
 
     private volatile SentinelConfig config = new SentinelConfig();
+    private org.slf4j.@org.jspecify.annotations.Nullable Logger logger;
+    private BukkitAudiences audiences;
+    private PacketListenerCommon limiterListener;
     private Messages messages;
     private SentinelImpl api;
     private PacketLimiterInjector limiter;
@@ -91,9 +95,11 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
     @Override
     public void onEnable() {
         PacketEvents.getAPI().init();
+        this.audiences = BukkitAudiences.create(this);
         try {
             this.config = ConfigLoader.load(dataPath().resolve("config.yml"));
-            this.messages = new Messages(loadTranslator(), this.config.defaultLanguage, this.config.usePlayerLanguage);
+            this.messages = new Messages(
+                    this.audiences, loadTranslator(), this.config.defaultLanguage, this.config.usePlayerLanguage);
         } catch (final IOException exception) {
             throw new IllegalStateException("Could not load Sentinel configuration", exception);
         }
@@ -109,12 +115,14 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
         this.api.captchas().register(new RotationCaptcha());
         this.captchaSeed = CaptchaSeed.everyMinutes(Math.max(1, this.config.captcha.seedRotationMinutes));
 
-        this.limiter = new PacketLimiterInjector(
-                () -> this.config.packetLimiter, this.throttle, this.statistics, getSLF4JLogger());
-        this.limiter.register();
+        this.limiter =
+                new PacketLimiterInjector(() -> this.config.packetLimiter, this.throttle, this.statistics, slf4j());
+        this.limiterListener = PacketEvents.getAPI()
+                .getEventManager()
+                .registerListener(this.limiter, com.github.retrooper.packetevents.event.PacketListenerPriority.LOWEST);
 
         try {
-            this.network = new NetworkService(dataPath().resolve("data"), AsnClassifier.bundled(), getSLF4JLogger());
+            this.network = new NetworkService(dataPath().resolve("data"), AsnClassifier.bundled(), slf4j());
         } catch (final IOException exception) {
             throw new IllegalStateException("Could not load the bundled ASN list", exception);
         }
@@ -134,11 +142,12 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
 
         this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this));
 
-        getLifecycleManager()
-                .registerEventHandler(
-                        LifecycleEvents.COMMANDS,
-                        event -> event.registrar()
-                                .register(SentinelCommand.create(this), "Sentinel antibot", List.of("antibot")));
+        final PluginCommand command = getCommand("sentinel");
+        if (command != null) {
+            final SentinelCommand executor = new SentinelCommand(this);
+            command.setExecutor(executor);
+            command.setTabCompleter(executor);
+        }
     }
 
     @Override
@@ -161,8 +170,11 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
         if (this.updates != null) {
             this.updates.shutdown();
         }
-        if (this.limiter != null) {
-            this.limiter.unregister();
+        if (this.limiterListener != null && PacketEvents.getAPI() != null) {
+            PacketEvents.getAPI().getEventManager().unregisterListener(this.limiterListener);
+        }
+        if (this.audiences != null) {
+            this.audiences.close();
         }
         if (this.api != null) {
             SentinelProvider.unregister(this.api);
@@ -179,10 +191,20 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
     }
 
     private Translator loadTranslator() throws IOException {
-        return LanguageFiles.load(dataPath().resolve("lang"), getSLF4JLogger());
+        return LanguageFiles.load(dataPath().resolve("lang"), slf4j());
     }
 
-    /** {@code getDataPath()} only exists on newer Paper; this works on 1.20.6+. */
+    /** Sentinel's SLF4J logger, writing to the plugin's own logger on every server (Spigot has no SLF4J). */
+    public org.slf4j.Logger slf4j() {
+        org.slf4j.Logger current = this.logger;
+        if (current == null) {
+            current = new JulLogger(getLogger());
+            this.logger = current;
+        }
+        return current;
+    }
+
+    /** {@code getDataPath()} only exists on newer Paper; this works everywhere. */
     private Path dataPath() {
         return getDataFolder().toPath();
     }

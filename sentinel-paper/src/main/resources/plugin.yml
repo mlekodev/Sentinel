@@ -1,22 +1,20 @@
 name: Sentinel
 version: '${version}'
 main: io.github.mlekodev.sentinel.paper.SentinelPlugin
-api-version: '1.20.6'
-description: Antibot for Paper with a virtual limbo, captcha, network filtering and in-game bot detection.
+# Ignored before 1.13; from 1.13 up it keeps the server from loading Sentinel in legacy-material mode.
+api-version: '1.13'
+description: Antibot for Bukkit, Spigot and Paper with a virtual limbo, captcha, network filtering and in-game bot detection.
 authors: [mlekodev]
 website: https://github.com/mlekodev/Sentinel
 
-# The bundled PacketEvents talks to ViaVersion when it is installed, so its classes must be visible to Sentinel.
-dependencies:
-  server:
-    ViaVersion:
-      load: BEFORE
-      required: false
-      join-classpath: true
-    ViaBackwards:
-      load: BEFORE
-      required: false
-      join-classpath: true
+# The bundled PacketEvents talks to ViaVersion when it is installed, so Sentinel loads after it.
+softdepend: [ViaVersion, ViaBackwards]
+
+commands:
+  sentinel:
+    description: Sentinel antibot.
+    aliases: [antibot]
+    permission: sentinel.command
 
 permissions:
   sentinel.command:

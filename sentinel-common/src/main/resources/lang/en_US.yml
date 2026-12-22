@@ -79,6 +79,7 @@ command:
   invalid-ip: "<prefix><primary><input></primary> <text>is not an IP address.</text>"
   unknown-player: "<prefix><text>There is no player <primary><player></primary>.</text>"
   no-permission: "<prefix><text>You do not have permission to do that.</text>"
+  usage: "<prefix><text>Type: <primary><usage></primary></text>"
   reloaded: "<prefix><text>Reloaded in <primary><ms> ms</primary>.</text>"
   attack:
     enabled: "<prefix><text>Attack mode <accent>enabled</accent>.</text>"

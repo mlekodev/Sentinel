@@ -66,7 +66,7 @@ public final class NetworkListener implements Listener {
         final String locale = messages.defaultLocale();
         event.disallow(
                 AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                messages.render(
+                messages.legacy(
                         locale,
                         "disconnect.network",
                         Placeholder.component(

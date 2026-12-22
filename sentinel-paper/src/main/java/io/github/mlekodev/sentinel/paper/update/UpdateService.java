@@ -43,11 +43,11 @@ public final class UpdateService implements Listener {
     public UpdateService(final SentinelPlugin plugin) {
         this.plugin = plugin;
         this.checker = new UpdateChecker(
-                plugin.getPluginMeta().getVersion(),
-                plugin.getSLF4JLogger(),
+                plugin.getDescription().getVersion(),
+                plugin.slf4j(),
                 release -> plugin.getServer()
-                        .getGlobalRegionScheduler()
-                        .execute(
+                        .getScheduler()
+                        .runTask(
                                 plugin,
                                 () -> plugin.messages()
                                         .broadcast(PERMISSION, "update.available", placeholders(release))));
@@ -69,11 +69,16 @@ public final class UpdateService implements Listener {
         if (release == null || !player.hasPermission(PERMISSION)) {
             return;
         }
-        player.getScheduler()
-                .runDelayed(
+        this.plugin
+                .getServer()
+                .getScheduler()
+                .runTaskLater(
                         this.plugin,
-                        ignored -> this.plugin.messages().send(player, "update.available", placeholders(release)),
-                        null,
+                        () -> {
+                            if (player.isOnline()) {
+                                this.plugin.messages().send(player, "update.available", placeholders(release));
+                            }
+                        },
                         JOIN_DELAY_TICKS);
     }
 

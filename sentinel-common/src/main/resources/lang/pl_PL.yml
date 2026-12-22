@@ -79,6 +79,7 @@ command:
   invalid-ip: "<prefix><primary><input></primary> <text>to nie jest adres IP.</text>"
   unknown-player: "<prefix><text>Nie ma gracza <primary><player></primary>.</text>"
   no-permission: "<prefix><text>Nie masz do tego uprawnień.</text>"
+  usage: "<prefix><text>Wpisz: <primary><usage></primary></text>"
   reloaded: "<prefix><text>Przeładowano w <primary><ms> ms</primary>.</text>"
   attack:
     enabled: "<prefix><text>Tryb ataku <accent>włączony</accent>.</text>"

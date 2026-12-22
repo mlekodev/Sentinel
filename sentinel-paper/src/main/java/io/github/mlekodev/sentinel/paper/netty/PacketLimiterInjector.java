@@ -17,23 +17,23 @@
  */
 package io.github.mlekodev.sentinel.paper.netty;
 
+import com.github.retrooper.packetevents.event.PacketListener;
+import com.github.retrooper.packetevents.event.UserConnectEvent;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import io.github.mlekodev.sentinel.common.limiter.Throttle;
 import io.github.mlekodev.sentinel.common.netty.ConnectionLimiter;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
-import io.papermc.paper.network.ChannelInitializeListenerHolder;
+import io.netty.channel.Channel;
 import java.util.function.Supplier;
-import net.kyori.adventure.key.Key;
 import org.slf4j.Logger;
 
 /**
- * Installs the shared {@link ConnectionLimiter} on every new connection through Paper's channel
- * initialization hook, which exists on every supported Paper version and needs no NMS.
+ * Installs the shared {@link ConnectionLimiter} on every new connection. PacketEvents reports each channel once the
+ * server built its pipeline, on every server version from 1.8 up, so no Paper-only hook or NMS is needed.
  */
-public final class PacketLimiterInjector {
+public final class PacketLimiterInjector implements PacketListener {
 
-    private static final Key KEY = Key.key("sentinel", "packet-limiter");
-    /** Paper's frame splitter. */
+    /** The vanilla frame splitter, named the same on every Minecraft version. */
     private static final String SPLITTER = "splitter";
 
     private final ConnectionLimiter limiter;
@@ -46,11 +46,15 @@ public final class PacketLimiterInjector {
         this.limiter = new ConnectionLimiter(config, throttle, statistics, logger, SPLITTER);
     }
 
-    public void register() {
-        ChannelInitializeListenerHolder.addListener(KEY, this.limiter::install);
-    }
-
-    public void unregister() {
-        ChannelInitializeListenerHolder.removeListener(KEY);
+    @Override
+    public void onUserConnect(final UserConnectEvent event) {
+        final Object channel = event.getUser().getChannel();
+        if (channel instanceof final Channel netty) {
+            if (netty.eventLoop().inEventLoop()) {
+                this.limiter.install(netty);
+            } else {
+                netty.eventLoop().execute(() -> this.limiter.install(netty));
+            }
+        }
     }
 }

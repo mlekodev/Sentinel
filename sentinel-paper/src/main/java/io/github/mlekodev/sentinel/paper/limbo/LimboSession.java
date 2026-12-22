@@ -189,7 +189,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     /** An internal error must end in a clean rejection, never in letting the connection through. */
     void fail(final RuntimeException error) {
-        this.plugin.getSLF4JLogger().warn("Limbo: internal error for {}, closing the connection", name(), error);
+        this.plugin.slf4j().warn("Limbo: internal error for {}, closing the connection", name(), error);
         try {
             this.bubble.reject("internal-error");
         } finally {
@@ -287,7 +287,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
                     .verified()
                     .markVerified(uniqueId, Duration.ofDays(this.plugin.sentinelConfig().limbo.rememberDays));
         }
-        this.plugin.getSLF4JLogger().info("Limbo: {} passed in {} ms (risk {})", name(), millis, this.risk.value());
+        this.plugin.slf4j().info("Limbo: {} passed in {} ms (risk {})", name(), millis, this.risk.value());
         if (uniqueId != null && this.channel.remoteAddress() instanceof final InetSocketAddress remote) {
             this.plugin.events().post(new PlayerVerifiedEvent(uniqueId, name(), remote.getAddress(), this.risk));
         }
@@ -304,9 +304,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         final List<CaptchaGenerator> generators = CaptchaStage.available(this.plugin);
         if (generators.isEmpty()) {
-            this.plugin
-                    .getSLF4JLogger()
-                    .warn("Limbo: captcha required for {} but no captcha family is enabled", name());
+            this.plugin.slf4j().warn("Limbo: captcha required for {} but no captcha family is enabled", name());
             return false;
         }
         if (this.deadline != null) {
@@ -415,11 +413,11 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
         // The server stops its keep-alives once FinishConfiguration is sent and drops the connection 15 s later;
         // keep pushing that deadline back while the player is in the limbo.
-        ServerTimeoutGuard.refresh(this.channel, this.plugin.getSLF4JLogger());
+        ServerTimeoutGuard.refresh(this.channel, this.plugin.slf4j());
         this.serverGuard = this.channel
                 .eventLoop()
                 .scheduleAtFixedRate(
-                        () -> ServerTimeoutGuard.refresh(this.channel, this.plugin.getSLF4JLogger()),
+                        () -> ServerTimeoutGuard.refresh(this.channel, this.plugin.slf4j()),
                         ServerTimeoutGuard.REFRESH_MILLIS,
                         ServerTimeoutGuard.REFRESH_MILLIS,
                         TimeUnit.MILLISECONDS);
@@ -454,7 +452,7 @@ final class LimboSession implements BubblePort<LimboPacket> {
             return;
         }
         this.plugin.statistics().recordBlocked();
-        this.plugin.getSLF4JLogger().info("Limbo: {} rejected ({})", name(), reason);
+        this.plugin.slf4j().info("Limbo: {} rejected ({})", name(), reason);
 
         final Component message =
                 this.plugin.messages().render(this.plugin.messages().defaultLocale(), "disconnect.failed");

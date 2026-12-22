@@ -17,66 +17,131 @@
  */
 package io.github.mlekodev.sentinel.paper.command;
 
-import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.mlekodev.sentinel.api.network.NetworkInfo;
 import io.github.mlekodev.sentinel.common.network.Addresses;
 import io.github.mlekodev.sentinel.paper.SentinelPlugin;
 import io.github.mlekodev.sentinel.paper.message.Messages;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
-import io.papermc.paper.command.brigadier.Commands;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Predicate;
+import java.util.UUID;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
 
-/** {@code /sentinel}: status, reload, attack on|off and manual verification. */
-public final class SentinelCommand {
+/**
+ * {@code /sentinel}: status, reload, attack on|off, IP lookup and manual verification.
+ *
+ * <p>A plain Bukkit command, declared in {@code plugin.yml}, so it works on every server from Spigot 1.8 up.
+ */
+public final class SentinelCommand implements CommandExecutor, TabCompleter {
+
+    private static final List<String> SUBCOMMANDS = Arrays.asList("status", "reload", "attack", "lookup", "verify");
 
     private final SentinelPlugin plugin;
 
-    private SentinelCommand(final SentinelPlugin plugin) {
+    public SentinelCommand(final SentinelPlugin plugin) {
         this.plugin = plugin;
     }
 
-    public static LiteralCommandNode<CommandSourceStack> create(final SentinelPlugin plugin) {
-        final SentinelCommand command = new SentinelCommand(plugin);
-        return Commands.literal("sentinel")
-                .requires(permission("sentinel.command"))
-                .executes(command::status)
-                .then(Commands.literal("status").executes(command::status))
-                .then(Commands.literal("reload")
-                        .requires(permission("sentinel.command.reload"))
-                        .executes(command::reload))
-                .then(Commands.literal("attack")
-                        .requires(permission("sentinel.command.attack"))
-                        .then(Commands.literal("on").executes(context -> command.attack(context, true)))
-                        .then(Commands.literal("off").executes(context -> command.attack(context, false))))
-                .then(Commands.literal("lookup")
-                        .requires(permission("sentinel.command.lookup"))
-                        .then(Commands.argument("ip", StringArgumentType.greedyString())
-                                .executes(command::lookup)))
-                .then(Commands.literal("verify")
-                        .requires(permission("sentinel.command.verify"))
-                        .then(Commands.argument("player", StringArgumentType.word())
-                                .executes(command::verify)))
-                .build();
+    @Override
+    public boolean onCommand(
+            final CommandSender sender, final Command command, final String label, final String[] args) {
+        if (!sender.hasPermission("sentinel.command")) {
+            this.plugin.messages().send(sender, "command.no-permission");
+            return true;
+        }
+        final String sub = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "status":
+                status(sender);
+                break;
+            case "reload":
+                if (allowed(sender, "sentinel.command.reload")) {
+                    reload(sender);
+                }
+                break;
+            case "attack":
+                if (allowed(sender, "sentinel.command.attack")) {
+                    if (args.length == 2 && (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+                        attack(args[1].equalsIgnoreCase("on"));
+                    } else {
+                        usage(sender, label + " attack <on|off>");
+                    }
+                }
+                break;
+            case "lookup":
+                if (allowed(sender, "sentinel.command.lookup")) {
+                    if (args.length >= 2) {
+                        lookup(sender, String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+                    } else {
+                        usage(sender, label + " lookup <ip>");
+                    }
+                }
+                break;
+            case "verify":
+                if (allowed(sender, "sentinel.command.verify")) {
+                    if (args.length == 2) {
+                        verify(sender, args[1]);
+                    } else {
+                        usage(sender, label + " verify <player>");
+                    }
+                }
+                break;
+            default:
+                usage(sender, label + " <" + String.join("|", SUBCOMMANDS) + ">");
+                break;
+        }
+        return true;
     }
 
-    private int status(final CommandContext<CommandSourceStack> context) {
+    @Override
+    public List<String> onTabComplete(
+            final CommandSender sender, final Command command, final String alias, final String[] args) {
+        if (!sender.hasPermission("sentinel.command")) {
+            return Collections.emptyList();
+        }
+        if (args.length == 1) {
+            final List<String> matches = new ArrayList<>();
+            for (final String sub : SUBCOMMANDS) {
+                if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))
+                        && (sub.equals("status") || sender.hasPermission("sentinel.command." + sub))) {
+                    matches.add(sub);
+                }
+            }
+            return matches;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("attack")) {
+            return filter(Arrays.asList("on", "off"), args[1]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("verify")) {
+            final List<String> names = new ArrayList<>();
+            for (final Player player : Bukkit.getOnlinePlayers()) {
+                names.add(player.getName());
+            }
+            return filter(names, args[1]);
+        }
+        return Collections.emptyList();
+    }
+
+    private void status(final CommandSender sender) {
         final var stats = this.plugin.statistics();
         this.plugin
                 .messages()
                 .send(
-                        sender(context),
+                        sender,
                         "command.status",
                         Placeholder.unparsed(
                                 "attack", this.plugin.attack().source().name()),
@@ -84,57 +149,56 @@ public final class SentinelCommand {
                         Placeholder.unparsed("blocked", Long.toString(stats.blockedLastMinute())),
                         Placeholder.unparsed(
                                 "limbo", Integer.toString(stats.inLimbo().get())));
-        return Command.SINGLE_SUCCESS;
     }
 
-    private int reload(final CommandContext<CommandSourceStack> context) {
+    private void reload(final CommandSender sender) {
         final long start = System.nanoTime();
         try {
             this.plugin.reload();
         } catch (final IOException exception) {
-            this.plugin.getSLF4JLogger().error("Reload failed", exception);
-            return 0;
+            this.plugin.slf4j().error("Reload failed", exception);
+            return;
         }
         final long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
-        this.plugin
-                .messages()
-                .send(sender(context), "command.reloaded", Placeholder.unparsed("ms", Long.toString(millis)));
-        return Command.SINGLE_SUCCESS;
+        this.plugin.messages().send(sender, "command.reloaded", Placeholder.unparsed("ms", Long.toString(millis)));
     }
 
-    private int attack(final CommandContext<CommandSourceStack> context, final boolean on) {
+    private void attack(final boolean on) {
         this.plugin.attack().setManual(on);
         if (on) {
             // Captchas collected before the attack stop matching right away.
             this.plugin.captchaSeed().rotateNow();
         }
         this.plugin.messages().broadcast("sentinel.alerts", on ? "command.attack.enabled" : "command.attack.disabled");
-        return Command.SINGLE_SUCCESS;
     }
 
-    private int verify(final CommandContext<CommandSourceStack> context) {
-        final String name = StringArgumentType.getString(context, "player");
-        final OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(name);
-        if (target == null) {
-            this.plugin
-                    .messages()
-                    .send(sender(context), "command.unknown-player", Placeholder.unparsed("player", name));
-            return 0;
+    @SuppressWarnings("deprecation") // getOfflinePlayer(String) is the only name lookup that exists on 1.8.
+    private void verify(final CommandSender sender, final String name) {
+        final Player online = Bukkit.getPlayerExact(name);
+        final UUID id;
+        if (online != null) {
+            id = online.getUniqueId();
+        } else {
+            // Only players this server has seen; an unknown name would otherwise trigger a blocking web lookup.
+            final OfflinePlayer cached = Bukkit.getOfflinePlayer(name);
+            if (!cached.hasPlayedBefore()) {
+                this.plugin.messages().send(sender, "command.unknown-player", Placeholder.unparsed("player", name));
+                return;
+            }
+            id = cached.getUniqueId();
         }
         // One join without the limbo and captcha; later joins are verified again as usual.
-        this.plugin.verified().grantPass(target.getUniqueId());
-        this.plugin.messages().send(sender(context), "command.verify", Placeholder.unparsed("player", name));
-        return Command.SINGLE_SUCCESS;
+        this.plugin.verified().grantPass(id);
+        this.plugin.messages().send(sender, "command.verify", Placeholder.unparsed("player", name));
     }
 
-    private int lookup(final CommandContext<CommandSourceStack> context) {
-        final String input = StringArgumentType.getString(context, "ip").strip();
-        final CommandSender sender = sender(context);
+    private void lookup(final CommandSender sender, final String raw) {
+        final String input = raw.strip();
         final Messages messages = this.plugin.messages();
         final Optional<InetAddress> address = Addresses.parseLiteral(input);
         if (address.isEmpty()) {
             messages.send(sender, "command.invalid-ip", Placeholder.unparsed("input", input));
-            return 0;
+            return;
         }
         final NetworkInfo info = this.plugin.network().lookup(address.get());
         final String locale = messages.localeOf(sender);
@@ -145,14 +209,28 @@ public final class SentinelCommand {
                 Placeholder.component("category", messages.render(locale, Messages.categoryKey(info.category()))),
                 Placeholder.unparsed("asn", Integer.toString(info.asn())),
                 Placeholder.unparsed("org", Objects.requireNonNullElse(info.organization(), "")));
-        return Command.SINGLE_SUCCESS;
     }
 
-    private static CommandSender sender(final CommandContext<CommandSourceStack> context) {
-        return context.getSource().getSender();
+    private boolean allowed(final CommandSender sender, final String permission) {
+        if (sender.hasPermission(permission)) {
+            return true;
+        }
+        this.plugin.messages().send(sender, "command.no-permission");
+        return false;
     }
 
-    private static Predicate<CommandSourceStack> permission(final String node) {
-        return source -> source.getSender().hasPermission(node);
+    private void usage(final CommandSender sender, final String usage) {
+        this.plugin.messages().send(sender, "command.usage", Placeholder.unparsed("usage", "/" + usage));
+    }
+
+    private static List<String> filter(final List<String> options, final String prefix) {
+        final String lower = prefix.toLowerCase(Locale.ROOT);
+        final List<String> matches = new ArrayList<>();
+        for (final String option : options) {
+            if (option.toLowerCase(Locale.ROOT).startsWith(lower)) {
+                matches.add(option);
+            }
+        }
+        return matches;
     }
 }

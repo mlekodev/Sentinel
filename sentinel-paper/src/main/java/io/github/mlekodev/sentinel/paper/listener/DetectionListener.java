@@ -24,11 +24,11 @@ import io.github.mlekodev.sentinel.common.detection.ChatClusterDetector;
 import io.github.mlekodev.sentinel.common.detection.MovementReplayDetector;
 import io.github.mlekodev.sentinel.common.detection.NicknameDetector;
 import io.github.mlekodev.sentinel.paper.SentinelPlugin;
-import io.papermc.paper.event.player.AsyncChatEvent;
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,13 +39,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -157,12 +158,12 @@ public final class DetectionListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onChat(final AsyncChatEvent event) {
+    public void onChat(final AsyncPlayerChatEvent event) {
         final UUID id = event.getPlayer().getUniqueId();
         if (!this.config.chat.enabled || !isFresh(id)) {
             return;
         }
-        final String text = PlainTextComponentSerializer.plainText().serialize(event.message());
+        final String text = event.getMessage();
         final Set<UUID> cluster;
         synchronized (this.chat) {
             cluster = this.chat.observe(id, text, Instant.now());
@@ -280,14 +281,14 @@ public final class DetectionListener implements Listener {
         final java.time.Duration length =
                 this.config.banMinutes > 0 ? java.time.Duration.ofMinutes(this.config.banMinutes) : null;
         final String source = "Sentinel (" + stage.name().toLowerCase(Locale.ROOT) + ": " + reason + ")";
-        final String message = PlainTextComponentSerializer.plainText()
-                .serialize(this.plugin.messages().render(player, "disconnect.bot"));
+        final String message = this.plugin.messages().legacy(player, "disconnect.bot");
+        final @Nullable Date expires = length == null ? null : new Date(System.currentTimeMillis() + length.toMillis());
         this.plugin.statistics().recordBlocked();
         if (this.config.banIp && !io.github.mlekodev.sentinel.common.limiter.Throttle.isExempt(address)) {
-            player.banIp(message, length, source, false);
+            Bukkit.getBanList(BanList.Type.IP).addBan(address.getHostAddress(), message, expires, source);
         }
-        player.ban(message, length, source, false);
-        player.kick(this.plugin.messages().render(player, "disconnect.bot"));
+        Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), message, expires, source);
+        player.kickPlayer(message);
         this.plugin
                 .messages()
                 .broadcast(

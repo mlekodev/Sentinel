@@ -4,32 +4,27 @@ plugins {
     alias(libs.plugins.run.paper)
 }
 
-description = "Sentinel plugin for Paper 1.20.6+."
+description = "Sentinel plugin for Bukkit, Spigot and Paper 1.8.8+."
 
 // The server APIs are published for newer JVMs than Sentinel's Java 17 bytecode; they are compile-only, so let
 // Gradle resolve them anyway. Compatibility with old servers is enforced by what the code calls, not by this.
 java { disableAutoTargetJvm() }
 
-// Signatures of Paper server classes that are not part of paper-api. Compile-only, never shipped.
-val stubs: SourceSet by sourceSets.creating
-
-dependencies {
-    "stubsCompileOnly"(libs.paper.api)
-    "stubsCompileOnly"(libs.netty.transport)
-}
-
 dependencies {
     implementation(project(":sentinel-common"))
-    compileOnly(libs.paper.api)
-    compileOnly(libs.netty.transport) // Provided by the server (Paper 1.20.6 ships 4.1.97).
-    compileOnly(stubs.output)
-    // Installed by the operator as its own plugin: Paper 1.20.6-1.21.3 ships an Adventure version
-    // too old for an embedded PacketEvents, while the standalone jar brings what it needs.
+    compileOnly(libs.spigot.api)
+    // Spigot has neither SLF4J nor Adventure, and 1.8 ships a Gson too old for the shared code: bundle and
+    // relocate all three, so every server runs the same copies.
+    implementation(libs.slf4j.api)
+    implementation(libs.adventure.api)
+    implementation(libs.adventure.minimessage)
+    implementation(libs.adventure.platform.bukkit)
+    implementation(libs.gson)
+    // Provided by the server. Spigot 1.8.8 ships Netty 4.0, so only classes present in both 4.0 and 4.1 are used.
+    compileOnly(libs.netty.transport)
     // Bundled and relocated, so server owners do not install PacketEvents themselves.
     implementation(libs.packetevents.spigot)
     implementation(libs.bstats.bukkit)
-    // SQLite ships with Paper; MySQL/MariaDB drivers are loaded by the operator.
-    compileOnly(libs.sqlite.jdbc)
 }
 
 tasks {
@@ -41,14 +36,13 @@ tasks {
         relocate("org.yaml.snakeyaml", "$base.snakeyaml")
         relocate("org.bstats", "$base.bstats")
         relocate("io.leangen.geantyref", "$base.geantyref")
-        relocate("net.kyori.option", "$base.option")
+        relocate("net.kyori", "$base.kyori")
+        relocate("org.slf4j", "$base.slf4j")
+        relocate("com.google.gson", "$base.gson")
         relocate("com.github.retrooper.packetevents", "$base.packetevents.api")
         relocate("io.github.retrooper.packetevents", "$base.packetevents.impl")
-        // Adventure stays unrelocated, like in the official PacketEvents jar: Paper loads its own copy first, and
-        // only classes newer than the server's (needed by PacketEvents) come from this jar.
         dependencies {
             exclude(dependency("io.netty:.*:.*")) // Provided by the server.
-            exclude(dependency("org.slf4j:.*:.*"))
             exclude(dependency("org.jspecify:.*:.*"))
         }
         // INCLUDE lets the service-file transformer see every duplicate before merging.
@@ -67,6 +61,6 @@ tasks {
     processResources {
         val props = mapOf("version" to project.version)
         inputs.properties(props)
-        filesMatching("paper-plugin.yml") { expand(props) }
+        filesMatching("plugin.yml") { expand(props) }
     }
 }

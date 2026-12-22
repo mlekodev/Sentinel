@@ -1,5 +1,8 @@
 [versions]
 paper = "1.20.6-R0.1-SNAPSHOT"
+# Oldest server API Sentinel runs on; the Bukkit code compiles against it so newer calls fail the build.
+spigot = "1.8.8-R0.1-SNAPSHOT"
+adventure-platform = "4.4.1"
 # 3.5.1 is the newest Velocity API built for Java 21; the classes Sentinel uses are unchanged in 4.x.
 velocity = "3.5.1"
 netty = "4.1.97.Final"
@@ -23,6 +26,8 @@ run-paper = "3.2.0"
 [libraries]
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+spigot-api = { module = "org.spigotmc:spigot-api", version.ref = "spigot" }
+adventure-platform-bukkit = { module = "net.kyori:adventure-platform-bukkit", version.ref = "adventure-platform" }
 netty-transport = { module = "io.netty:netty-transport", version.ref = "netty" }
 adventure-api = { module = "net.kyori:adventure-api", version.ref = "adventure" }
 adventure-minimessage = { module = "net.kyori:adventure-text-minimessage", version.ref = "adventure" }
