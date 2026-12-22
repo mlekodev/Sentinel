@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src=".github/assets/banner.svg" alt="Sentinel" width="100%">
+<img src=".github/assets/banner.svg" alt="Sentinel: antibot for Paper and Velocity" width="100%">
 
 <br>
 
-**Antibot for Paper 1.20.6+ and Velocity. Bots wait in a virtual world, real players get in.**
+**Antibot for Paper and Velocity. New connections are verified in a virtual limbo before they join.**
 
 <br>
 
@@ -16,16 +16,27 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-DC181B?style=flat-square)](LICENSE)
 
 <a href="https://getsentinel.xyz/"><img src="https://img.shields.io/badge/getsentinel.xyz-111111?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website"></a>
-<a href="https://discord.gg/getsentinel"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
+<a href="https://discord.gg/23tAVy2ye"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
 <a href="https://github.com/mlekodev/Sentinel/releases"><img src="https://img.shields.io/badge/Download-DC181B?style=for-the-badge&logo=github&logoColor=white" alt="Download"></a>
 
 </div>
 
 <br>
 
-Sentinel runs inside the Paper server, so you need no proxy. On a network it runs on Velocity instead, and bots never reach a backend. A new connection is held in a virtual limbo while the client answers protocol checks and solves a captcha drawn only for it. After the join, Sentinel watches chat, movement and nicknames, and bans bots that slipped through.
+Sentinel is an antibot plugin for Minecraft servers and networks. It holds each new connection in a virtual limbo, runs protocol checks on the client and asks the player to solve a captcha. Connections that fail are rejected before they join.
 
-## The path of a connection
+Install it on Paper to protect a single server, or on Velocity to stop bots at the proxy before they reach a backend. After the join, Sentinel keeps watching for bot behaviour and bans the accounts it detects.
+
+## Requirements
+
+| Platform | Version | Java | Minecraft clients |
+| --- | --- | --- | --- |
+| Paper | 1.20.6 or newer | 21 | Those your server accepts |
+| Velocity | 3.5 or newer | 21 (25 for Velocity 4.x) | 1.20.5 or newer for limbo and captcha |
+
+PacketEvents is bundled in both jars. ViaVersion and ViaBackwards are optional on Paper.
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -42,20 +53,20 @@ flowchart LR
     G -- bot --> X5[Banned: account + IP]
 ```
 
-## What it does
+## Features
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-<img src=".github/assets/icons/zap.svg" width="20" height="20" alt=""> **Packet limiter on raw frames**<br>
-Runs in Netty before decompression, ViaVersion and packet decoding. Oversized frames and floods close the connection, and the IP is refused for 30 seconds.
+<img src=".github/assets/icons/zap.svg" width="20" height="20" alt=""> **Packet limiter**<br>
+Checks raw frames in Netty, before decompression, ViaVersion and packet decoding. A flood or an oversized frame closes the connection and blocks the IP for 30 seconds.
 
 </td>
 <td width="50%" valign="top">
 
 <img src=".github/assets/icons/globe.svg" width="20" height="20" alt=""> **Offline network filter**<br>
-Datacenter, VPN, proxy and Tor addresses are rejected using public datasets kept on your server. No API key, and player IPs stay on the machine.
+Rejects datacenter, VPN, proxy and Tor addresses using public datasets stored on your server. Lookups need no API key and never send player IPs to a third party.
 
 </td>
 </tr>
@@ -63,60 +74,59 @@ Datacenter, VPN, proxy and Tor addresses are rejected using public datasets kept
 <td valign="top">
 
 <img src=".github/assets/icons/shield-check.svg" width="20" height="20" alt=""> **Virtual limbo**<br>
-The server configures the client as usual, then Sentinel holds it in its own world. Four checks are drawn at random per connection, such as an echoed teleport id, yaw continuity past one full turn and chunk batch replies a vanilla client must produce.
+Holds the client in an empty world and runs up to four checks in random order. They cover teleport confirmation, rotation handling and chunk batch replies, where a vanilla client always gives a predictable answer.
 
 </td>
 <td valign="top">
 
-<img src=".github/assets/icons/image.svg" width="20" height="20" alt=""> **Captcha drawn on a map**<br>
-Four families: distorted text with a task, characters spread across animation frames, counting coloured shapes and picking upright pictures. A secret style seed lives only in memory and changes every hour, on restart and when an attack starts.
+<img src=".github/assets/icons/image.svg" width="20" height="20" alt=""> **Map captcha**<br>
+Offers four types: distorted text, animated characters, shape counting and picture rotation. The visual style comes from a secret seed that changes every hour, on restart and when an attack starts.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-<img src=".github/assets/icons/search.svg" width="20" height="20" alt=""> **Detection after the join**<br>
-Near-identical messages from fresh players, movement copied between players with a delay, and series of generated names like `Bot_1234`, `Bot_5521`. One strange name alone never triggers a ban.
+<img src=".github/assets/icons/search.svg" width="20" height="20" alt=""> **In-game detection**<br>
+Finds near-identical chat messages, movement replayed across accounts and series of generated names such as `Bot_1234` and `Bot_5521`. With the default threshold, an unusual name alone does not lead to a ban. Movement detection requires Paper.
 
 </td>
 <td valign="top">
 
 <img src=".github/assets/icons/alert.svg" width="20" height="20" alt=""> **Attack mode**<br>
-Switches on at 15 joins per second and off after 60 quiet seconds. You can also toggle it by hand. Alerts go to everyone with `sentinel.alerts`.
+Starts at 15 joins per second and ends after 60 seconds below that rate. Staff with `sentinel.alerts` are notified, and you can switch it manually.
 
 </td>
 </tr>
 </table>
 
-## Install
+## Installation
 
-Downloads are on [GitHub Releases](https://github.com/mlekodev/Sentinel/releases). Modrinth is coming soon.
+Download the jar for your platform from [GitHub Releases](https://github.com/mlekodev/Sentinel/releases). A Modrinth page is planned.
 
 ### Paper
 
-1. Run Paper 1.20.6 or newer on Java 21.
-2. Download `Sentinel-Paper-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into `plugins/`. PacketEvents is bundled.
-3. Start the server. `config.yml` and `lang/` appear in `plugins/Sentinel/`.
-
-ViaVersion and ViaBackwards are supported and optional.
+1. Put `Sentinel-Paper-<version>.jar` in the server's `plugins/` folder.
+2. Start the server. Sentinel creates `config.yml` and `lang/` in `plugins/Sentinel/`.
 
 ### Velocity
 
-1. Run Velocity 3.5 or newer (Velocity 4.x needs Java 25).
-2. Download `Sentinel-Velocity-<version>.jar` from [Releases](https://github.com/mlekodev/Sentinel/releases) into the proxy's `plugins/`. PacketEvents is bundled.
-3. Use `player-info-forwarding-mode = "modern"`.
-4. Install a permission plugin such as LuckPerms and give staff `sentinel.command`, `sentinel.alerts` and `sentinel.updates`. Velocity has no operators, so without it only the console can use `/sentinel`.
+1. Put `Sentinel-Velocity-<version>.jar` in the proxy's `plugins/` folder.
+2. Set `player-info-forwarding-mode = "modern"` in `velocity.toml`.
+3. Start the proxy.
+4. Grant staff `sentinel.command`, `sentinel.alerts` and `sentinel.updates` with a permission plugin such as LuckPerms. Velocity has no operators, so without one only the console can use `/sentinel`.
 
-On the proxy Sentinel runs the packet limiter, network filter, limbo and captcha, attack mode, chat-wave and nickname detection and its own ban list (`bans.tsv`, local to the proxy). Clients from 1.20.5 to the newest release go through the limbo. Movement-replay detection needs player positions, so it only runs in Sentinel for Paper.
+The proxy keeps its own ban list in `bans.tsv`. Movement detection is not available on Velocity because it needs player positions.
 
-#### Proxy and backends together
+### Running on both
 
-You only need Sentinel on the proxy. If you also run it on the backends, set the same long random `proxy.shared-secret` in both `config.yml` files. Players the proxy verified then skip the check on the backend. Without the secret the backend checks everyone again.
+If all players use Minecraft 1.20.5 or newer, Sentinel is only needed on the proxy. Older clients skip the limbo and captcha there, so install Sentinel on the backends too if you accept them through ViaVersion.
+
+When it runs on both, set the same long, random `proxy.shared-secret` in every `config.yml` so that backends accept players the proxy has already verified. Without it, each backend verifies them again.
 
 ## Commands
 
-| Command | Permission | Does |
+| Command | Permission | Description |
 | --- | --- | --- |
 | `/sentinel` or `/sentinel status` | `sentinel.command` | Attack state, verified and blocked in the last minute, players in limbo |
 | `/sentinel reload` | `sentinel.command.reload` | Reloads config and languages |
@@ -124,11 +134,11 @@ You only need Sentinel on the proxy. If you also run it on the backends, set the
 | `/sentinel lookup <ip>` | `sentinel.command.lookup` | Network category, ASN and organisation of an address |
 | `/sentinel verify <player>` | `sentinel.command.verify` | Lets a player skip limbo and captcha once |
 
-On Paper all permissions default to op. On Velocity grant them with a permission plugin.
+On Paper, operators have every permission by default. On Velocity, grant them with a permission plugin.
 
 ## Configuration
 
-The defaults are the strictest settings. Missing keys are added on load, so new options appear after an update.
+Sentinel ships with strict defaults and adds missing keys on load, so new options appear after an update. These are the main settings; the [documentation](https://getsentinel.xyz/docs.html#configuration) covers all of them.
 
 ```yaml
 default-language: pl_PL        # or en_US
@@ -164,7 +174,7 @@ proxy:
   shared-secret: ""           # same value on the proxy and every backend
 ```
 
-Behind a proxy that forwards from a public IP, set `packet-limiter.throttle-seconds: 0`.
+If Sentinel runs on a backend and the proxy connects from a public IP, set `packet-limiter.throttle-seconds: 0` on that backend. Otherwise one flood can block the proxy for everyone.
 
 ## API
 
@@ -178,14 +188,14 @@ sentinel.checks();                    // register your own limbo checks
 sentinel.captchas();                  // register your own captcha families
 ```
 
-Subscribe to the results on both platforms:
+Events work the same way on both platforms:
 
 ```java
 sentinel.events().subscribe(BotDetectedEvent.class, event -> { /* ... */ });
 sentinel.events().subscribe(PlayerVerifiedEvent.class, event -> { /* ... */ });
 ```
 
-## Build
+## Building from source
 
 ```sh
 ./gradlew build                          # Sentinel-Paper-<version>.jar and Sentinel-Velocity-<version>.jar
@@ -193,10 +203,10 @@ sentinel.events().subscribe(PlayerVerifiedEvent.class, event -> { /* ... */ });
 ./gradlew :sentinel-velocity:runVelocity # test proxy
 ```
 
-`tools/limbo-data` regenerates the registry and tag names the proxy limbo needs from Mojang's server jars; CI checks daily that they cover the newest release.
+`tools/limbo-data` generates the registry and tag names used by the proxy limbo from Mojang's server jars. A daily CI job checks that they cover the newest release.
 
-`tools/test-bots` holds Node.js bots for testing the limbo, limiter and chat detection on your own server.
+`tools/test-bots` contains Node.js bots for testing the limbo, packet limiter and chat detection on your own server.
 
-## License
+## Support and license
 
-[GPL-3.0](LICENSE). Questions and bug reports: [Discord](https://discord.gg/23tAVy2ye) or [getsentinel.xyz](https://getsentinel.xyz/).
+Sentinel is released under the [GPL-3.0](LICENSE) license. For questions and bug reports, use [Discord](https://discord.gg/23tAVy2ye) or [getsentinel.xyz](https://getsentinel.xyz/).

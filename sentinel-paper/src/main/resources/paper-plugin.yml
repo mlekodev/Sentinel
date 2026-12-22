@@ -2,7 +2,7 @@ name: Sentinel
 version: '${version}'
 main: io.github.mlekodev.sentinel.paper.SentinelPlugin
 api-version: '1.20.6'
-description: Modern antibot for Paper — virtual limbo, ML-resistant captcha, network filtering and in-game bot detection.
+description: Antibot for Paper with a virtual limbo, captcha, network filtering and in-game bot detection.
 authors: [mlekodev]
 website: https://github.com/mlekodev/Sentinel
 
