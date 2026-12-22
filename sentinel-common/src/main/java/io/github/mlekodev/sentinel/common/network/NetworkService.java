@@ -77,6 +77,9 @@ public final class NetworkService implements NetworkIntelligence {
             Executors.newSingleThreadScheduledExecutor(Background.daemonThreads("Sentinel Network"));
 
     private volatile NetworkDatabase database = NetworkDatabase.EMPTY;
+    /** Set once the plugin is disabling; a refresh still running then ends quietly. */
+    private volatile boolean closed;
+
     private volatile NetworkFilter filter;
     private @Nullable ScheduledFuture<?> refreshTask;
 
@@ -114,8 +117,17 @@ public final class NetworkService implements NetworkIntelligence {
     }
 
     public void shutdown() {
+        this.closed = true;
         this.executor.shutdownNow();
         Background.shutdownNow(this.http);
+        try {
+            // The plugin's jar closes right after disable; a refresh still loading classes from it would fail.
+            if (!this.executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                this.logger.warn("Network refresh did not stop within 5 s");
+            }
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void refresh(final Duration maxAge) {
@@ -129,7 +141,9 @@ public final class NetworkService implements NetworkIntelligence {
                 reload();
             }
         } catch (final IOException | RuntimeException exception) {
-            this.logger.warn("Could not refresh network datasets", exception);
+            if (!this.closed) {
+                this.logger.warn("Could not refresh network datasets", exception);
+            }
         }
     }
 
