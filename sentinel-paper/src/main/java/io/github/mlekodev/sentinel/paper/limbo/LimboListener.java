@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
 
 /** Routes configuration-phase traffic of new connections through their {@link LimboSession}. */
 public final class LimboListener extends PacketListenerAbstract {
@@ -37,14 +38,21 @@ public final class LimboListener extends PacketListenerAbstract {
     private final SentinelPlugin plugin;
     private final Map<Object, LimboSession> sessions = new ConcurrentHashMap<>();
 
-    public LimboListener(final SentinelPlugin plugin) {
+    /** The limbo for servers before 1.20.2; {@code null} on servers with a configuration phase. */
+    private final @Nullable LegacyLimbo legacy;
+
+    public LimboListener(final SentinelPlugin plugin, final @Nullable LegacyLimbo legacy) {
         // After PacketEvents' internal listener (LOWEST), so its state switches are already applied.
         super(PacketListenerPriority.LOW);
+        this.legacy = legacy;
         this.plugin = plugin;
     }
 
     @Override
     public void onPacketSend(final PacketSendEvent event) {
+        if (this.legacy != null && this.legacy.onServerPacket(event)) {
+            return;
+        }
         if (!(event.getPacketType() instanceof final PacketType.Configuration.Server type)) {
             return;
         }
@@ -61,6 +69,9 @@ public final class LimboListener extends PacketListenerAbstract {
 
     @Override
     public void onPacketReceive(final PacketReceiveEvent event) {
+        if (this.legacy != null && this.legacy.onClientPacket(event)) {
+            return;
+        }
         final LimboSession session = this.sessions.get(event.getChannel());
         if (session != null && !session.done()) {
             try {

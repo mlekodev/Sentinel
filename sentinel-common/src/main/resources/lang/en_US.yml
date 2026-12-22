@@ -61,6 +61,11 @@ disconnect:
     - ""
     - "<text>The connection check failed.</text>"
     - "<muted>Join again. If it keeps happening, ask the server staff.</muted>"
+  verified:
+    - "<wordmark>"
+    - ""
+    - "<success>Done!</success> <text>Everything checks out.</text>"
+    - "<muted>Join the server again to start playing.</muted>"
   network:
     - "<wordmark>"
     - ""

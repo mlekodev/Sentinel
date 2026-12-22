@@ -46,6 +46,7 @@ import io.github.mlekodev.sentinel.common.state.InMemoryVerifiedStore;
 import io.github.mlekodev.sentinel.common.state.VerifiedStore;
 import io.github.mlekodev.sentinel.common.stats.Statistics;
 import io.github.mlekodev.sentinel.paper.command.SentinelCommand;
+import io.github.mlekodev.sentinel.paper.limbo.LegacyLimbo;
 import io.github.mlekodev.sentinel.paper.limbo.LimboListener;
 import io.github.mlekodev.sentinel.paper.listener.AttackMonitor;
 import io.github.mlekodev.sentinel.paper.listener.DetectionListener;
@@ -134,6 +135,12 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
         getServer()
                 .getPluginManager()
                 .registerEvents(new io.github.mlekodev.sentinel.paper.listener.ProxyTrustListener(this), this);
+        // Servers before 1.20.2 have no configuration phase; their players go through the legacy limbo instead.
+        final LegacyLimbo legacy = LegacyLimbo.applies() ? new LegacyLimbo(this) : null;
+        if (legacy != null) {
+            getServer().getPluginManager().registerEvents(legacy, this);
+            slf4j().info("Limbo: this server has no configuration phase; verified players are asked to join again");
+        }
         this.detection = new DetectionListener(this);
         this.detection.start();
         this.attackMonitor = new AttackMonitor(this);
@@ -142,7 +149,7 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
         getServer().getPluginManager().registerEvents(this.updates, this);
         this.updates.configure(this.config.updates);
 
-        this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this));
+        this.limboListener = PacketEvents.getAPI().getEventManager().registerListener(new LimboListener(this, legacy));
 
         final PluginCommand command = getCommand("sentinel");
         if (command != null) {

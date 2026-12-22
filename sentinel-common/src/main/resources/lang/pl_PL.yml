@@ -61,6 +61,11 @@ disconnect:
     - ""
     - "<text>Nie udało się sprawdzić połączenia.</text>"
     - "<muted>Wejdź jeszcze raz. Jeśli to się powtarza, napisz do administracji.</muted>"
+  verified:
+    - "<wordmark>"
+    - ""
+    - "<success>Gotowe!</success> <text>Wszystko się zgadza.</text>"
+    - "<muted>Wejdź na serwer jeszcze raz, żeby zacząć grać.</muted>"
   network:
     - "<wordmark>"
     - ""
