@@ -38,6 +38,16 @@ class InMemoryVerifiedStoreZeroTest {
     }
 
     @Test
+    void zeroDurationForgetsAnEarlierVerification() {
+        final InMemoryVerifiedStore store =
+                new InMemoryVerifiedStore(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+        final UUID player = UUID.randomUUID();
+        store.markVerified(player, Duration.ofDays(1));
+        store.markVerified(player, Duration.ZERO);
+        assertThat(store.isVerified(player)).isFalse();
+    }
+
+    @Test
     void defaultConfigVerifiesEveryJoin() {
         assertThat(new io.github.mlekodev.sentinel.common.config.SentinelConfig().limbo.rememberDays)
                 .isZero();

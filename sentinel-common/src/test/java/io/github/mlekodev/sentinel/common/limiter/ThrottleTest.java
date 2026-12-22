@@ -57,4 +57,14 @@ class ThrottleTest {
         assertThat(this.throttle.throttle(address, Duration.ZERO)).isFalse();
         assertThat(this.throttle.isThrottled(address)).isFalse();
     }
+
+    @Test
+    void neverThrottlesIpv6UniqueLocalAddresses() throws Exception {
+        final Throttle throttle = new Throttle(() -> 0L);
+        final InetAddress ula = InetAddress.getByName("fd12:3456:789a::1");
+        assertThat(Throttle.isExempt(ula)).isTrue();
+        assertThat(throttle.throttle(ula, Duration.ofSeconds(30))).isFalse();
+        assertThat(throttle.isThrottled(ula)).isFalse();
+        assertThat(Throttle.isExempt(InetAddress.getByName("2001:db8::1"))).isFalse();
+    }
 }

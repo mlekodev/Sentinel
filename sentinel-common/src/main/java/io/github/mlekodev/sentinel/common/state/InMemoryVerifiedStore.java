@@ -51,6 +51,11 @@ public final class InMemoryVerifiedStore implements VerifiedStore {
 
     @Override
     public void markVerified(final UUID uniqueId, final Duration validFor) {
+        if (validFor.isZero() || validFor.isNegative()) {
+            // Nothing to remember (remember-days: 0); storing an already-expired entry would only leak memory.
+            this.expiries.remove(uniqueId);
+            return;
+        }
         this.expiries.put(uniqueId, this.clock.instant().plus(validFor));
     }
 

@@ -21,23 +21,28 @@ import java.net.InetAddress;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
 /**
  * Temporarily refuses addresses that tripped the limiter.
  *
- * <p>Loopback, private and link-local addresses are never throttled: behind BungeeCord or
+ * <p>Loopback, private (including IPv6 unique-local fc00::/7) and link-local addresses are never throttled: behind BungeeCord or
  * Velocity, or in a container network, they are shared by every player.
  */
 public final class Throttle {
 
     private static final int PURGE_THRESHOLD = 4096;
+    /** A full purge scans every entry; during a flood it runs at most this often. */
+    private static final long PURGE_INTERVAL_NANOS = Duration.ofSeconds(1).toNanos();
 
     private final Map<InetAddress, Long> until = new ConcurrentHashMap<>();
     private final LongSupplier nanoClock;
+    private final AtomicLong lastPurge;
 
     public Throttle(final LongSupplier nanoClock) {
         this.nanoClock = nanoClock;
+        this.lastPurge = new AtomicLong(nanoClock.getAsLong() - PURGE_INTERVAL_NANOS);
     }
 
     public static Throttle system() {
@@ -66,7 +71,11 @@ public final class Throttle {
             return false;
         }
         if (this.until.size() > PURGE_THRESHOLD) {
-            purgeExpired();
+            final long now = this.nanoClock.getAsLong();
+            final long last = this.lastPurge.get();
+            if (now - last >= PURGE_INTERVAL_NANOS && this.lastPurge.compareAndSet(last, now)) {
+                purgeExpired();
+            }
         }
         final boolean fresh = !isThrottled(address);
         this.until.put(address, this.nanoClock.getAsLong() + duration.toNanos());
@@ -82,6 +91,13 @@ public final class Throttle {
         return address.isLoopbackAddress()
                 || address.isSiteLocalAddress()
                 || address.isLinkLocalAddress()
-                || address.isAnyLocalAddress();
+                || address.isAnyLocalAddress()
+                || isUniqueLocal(address);
+    }
+
+    /** IPv6 unique-local addresses (fc00::/7), which {@link InetAddress#isSiteLocalAddress()} does not cover. */
+    private static boolean isUniqueLocal(final InetAddress address) {
+        final byte[] bytes = address.getAddress();
+        return bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
     }
 }

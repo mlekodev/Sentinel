@@ -81,11 +81,12 @@ public final class ConnectionLimiter {
         }
 
         final FrameLimiter limiter = new FrameLimiter(
+                // Clamped: a zero or negative value in config.yml must not break every new connection.
                 new LimiterSettings(
-                        settings.maxFrameBytes,
-                        settings.packetsPerSecond,
-                        settings.bytesPerSecond,
-                        settings.burstSeconds),
+                        Math.max(1, settings.maxFrameBytes),
+                        Math.max(1, settings.packetsPerSecond),
+                        Math.max(1, settings.bytesPerSecond),
+                        settings.burstSeconds > 0 ? settings.burstSeconds : 0.1),
                 System.nanoTime());
         final Duration throttleFor = Duration.ofSeconds(Math.max(0, settings.throttleSeconds));
         channel.pipeline()
