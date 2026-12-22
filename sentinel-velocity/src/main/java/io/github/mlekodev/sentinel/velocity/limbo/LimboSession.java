@@ -469,6 +469,7 @@ final class LimboSession {
         }
         this.plugin.statistics().recordBlocked();
         this.plugin.logger().info("Limbo: {} rejected ({})", name(), reason);
+        this.plugin.penalize(this.player.getRemoteAddress().getAddress());
         final Component message =
                 this.plugin.messages().render(this.plugin.messages().defaultLocale(), "disconnect.failed");
         if (inPlay) {

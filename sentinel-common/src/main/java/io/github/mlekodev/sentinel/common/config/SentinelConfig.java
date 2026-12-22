@@ -130,6 +130,14 @@ public final class SentinelConfig {
 
         @Comment("Seconds a connection may spend in the limbo before it counts as failed.")
         public int timeoutSeconds = 15;
+
+        @Comment("Seconds an IP is refused after failing the limbo or captcha. Each further failure within an\n"
+                + "hour doubles it, up to failure-penalty-max-seconds. Local and private addresses are never\n"
+                + "refused. 0 turns this off.")
+        public int failurePenaltySeconds = 10;
+
+        @Comment("Longest refusal after repeated failures, in seconds.")
+        public int failurePenaltyMaxSeconds = 3600;
     }
 
     @ConfigSerializable

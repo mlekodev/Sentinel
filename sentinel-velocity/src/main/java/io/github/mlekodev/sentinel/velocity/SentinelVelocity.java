@@ -44,6 +44,7 @@ import io.github.mlekodev.sentinel.common.limbo.LimboHost;
 import io.github.mlekodev.sentinel.common.limbo.check.ChunkBatchCheck;
 import io.github.mlekodev.sentinel.common.limbo.check.RotationContinuityCheck;
 import io.github.mlekodev.sentinel.common.limbo.check.TeleportEchoCheck;
+import io.github.mlekodev.sentinel.common.limiter.FailurePenalty;
 import io.github.mlekodev.sentinel.common.limiter.Throttle;
 import io.github.mlekodev.sentinel.common.netty.ConnectionLimiter;
 import io.github.mlekodev.sentinel.common.network.AsnClassifier;
@@ -83,6 +84,7 @@ public final class SentinelVelocity implements LimboHost {
     private final VerifiedStore verified = new InMemoryVerifiedStore(Clock.systemUTC());
     private final Statistics statistics = Statistics.system();
     private final Throttle throttle = Throttle.system();
+    private final FailurePenalty penalty = FailurePenalty.system(this.throttle);
     private final SimpleEventBus events;
     private final BanList bans;
     /** Lower-case names allowed to skip the limbo once; the proxy cannot resolve offline players to UUIDs. */
@@ -283,6 +285,15 @@ public final class SentinelVelocity implements LimboHost {
 
     public VerifiedStore verified() {
         return this.verified;
+    }
+
+    /** Refuses an address for a growing time after each failed limbo. */
+    public void penalize(final java.net.InetAddress address) {
+        final SentinelConfig.Limbo limbo = this.config.limbo;
+        this.penalty.fail(
+                address,
+                java.time.Duration.ofSeconds(Math.max(0, limbo.failurePenaltySeconds)),
+                java.time.Duration.ofSeconds(Math.max(1, limbo.failurePenaltyMaxSeconds)));
     }
 
     public Statistics statistics() {

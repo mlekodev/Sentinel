@@ -453,6 +453,9 @@ final class LimboSession implements BubblePort<LimboPacket> {
         }
         this.plugin.statistics().recordBlocked();
         this.plugin.slf4j().info("Limbo: {} rejected ({})", name(), reason);
+        if (this.channel.remoteAddress() instanceof final InetSocketAddress remote && remote.getAddress() != null) {
+            this.plugin.penalize(remote.getAddress());
+        }
 
         final Component message =
                 this.plugin.messages().render(this.plugin.messages().defaultLocale(), "disconnect.failed");
