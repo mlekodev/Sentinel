@@ -81,10 +81,12 @@ public final class LimboListener extends PacketListenerAbstract {
         final SentinelConfig.Limbo config = this.plugin.sentinelConfig().limbo;
         final UUID uniqueId = user.getUUID();
         // A staff pass is used up here, once per connection, so it covers exactly one join.
+        // An unknown UUID never skips the limbo: without it there is nothing to look a pass up by, so check the
+        // connection like any other (fail closed).
         final boolean bypass = !config.enabled
-                || uniqueId == null
-                || this.plugin.verified().isVerified(uniqueId)
-                || this.plugin.verified().consumePass(uniqueId);
+                || (uniqueId != null
+                        && (this.plugin.verified().isVerified(uniqueId)
+                                || this.plugin.verified().consumePass(uniqueId)));
         final LimboSession created =
                 new LimboSession(this.plugin, user, Duration.ofSeconds(Math.max(1, config.timeoutSeconds)), bypass);
         this.sessions.put(channel, created);
