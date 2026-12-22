@@ -67,8 +67,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -88,7 +86,8 @@ public final class SentinelVelocity implements LimboHost {
     private final SimpleEventBus events;
     private final BanList bans;
     /** Lower-case names allowed to skip the limbo once; the proxy cannot resolve offline players to UUIDs. */
-    private final Set<String> namePasses = ConcurrentHashMap.newKeySet();
+    /** Name-based passes and when they expire (nanoTime); unused ones lapse after 10 minutes like UUID passes. */
+    private final java.util.Map<String, Long> namePasses = new java.util.concurrent.ConcurrentHashMap<>();
 
     private volatile SentinelConfig config = new SentinelConfig();
     private @Nullable Messages messages;
@@ -320,12 +319,17 @@ public final class SentinelVelocity implements LimboHost {
 
     /** Lets {@code name} skip the limbo on their next join only. */
     public void grantPass(final String name) {
-        this.namePasses.add(name.toLowerCase(Locale.ROOT));
+        final long now = System.nanoTime();
+        this.namePasses.values().removeIf(expiry -> now - expiry >= 0);
+        this.namePasses.put(
+                name.toLowerCase(Locale.ROOT),
+                now + java.time.Duration.ofMinutes(10).toNanos());
     }
 
     /** Uses up a pass granted with {@link #grantPass}; returns whether there was one. */
     public boolean consumePass(final String name) {
-        return this.namePasses.remove(name.toLowerCase(Locale.ROOT));
+        final Long expiry = this.namePasses.remove(name.toLowerCase(Locale.ROOT));
+        return expiry != null && System.nanoTime() - expiry < 0;
     }
 
     public SimpleEventBus events() {
