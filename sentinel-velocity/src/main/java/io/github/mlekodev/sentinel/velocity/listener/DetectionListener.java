@@ -124,6 +124,8 @@ public final class DetectionListener {
     @Subscribe
     public void onDisconnect(final DisconnectEvent event) {
         this.joined.remove(event.getPlayer().getUniqueId());
+        // A returning bot whose ban expired must be banned again; findings for offline players are ignored anyway.
+        this.banned.remove(event.getPlayer().getUniqueId());
     }
 
     /**

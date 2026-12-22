@@ -82,7 +82,10 @@ public final class DetectionListener implements Listener {
     private final Map<UUID, Location> lastLocation = new HashMap<>();
     /** Players already flagged for movement, so a copy is reported once. Worker thread only. */
     private final Set<UUID> movementFlagged = new java.util.HashSet<>();
-    /** Players already banned in this session. Main thread only. */
+    /**
+     * Players banned while online, so detectors firing together ban once. Cleared on quit: a late finding for an
+     * offline player is ignored anyway, and a returning bot whose ban expired must be banned again. Main thread only.
+     */
     private final Set<UUID> banned = new java.util.HashSet<>();
 
     private @Nullable BukkitTask ticker;
@@ -151,6 +154,7 @@ public final class DetectionListener implements Listener {
         final UUID id = event.getPlayer().getUniqueId();
         this.joined.remove(id);
         this.lastLocation.remove(id);
+        this.banned.remove(id);
         this.worker.execute(() -> {
             this.movement.remove(id);
             this.movementFlagged.remove(id);
