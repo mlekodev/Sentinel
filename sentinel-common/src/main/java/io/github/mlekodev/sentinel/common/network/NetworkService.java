@@ -19,6 +19,7 @@ package io.github.mlekodev.sentinel.common.network;
 
 import io.github.mlekodev.sentinel.api.network.NetworkInfo;
 import io.github.mlekodev.sentinel.api.network.NetworkIntelligence;
+import io.github.mlekodev.sentinel.common.concurrent.Background;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -72,8 +73,8 @@ public final class NetworkService implements NetworkIntelligence {
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
-            Thread.ofPlatform().name("Sentinel Network").daemon().factory());
+    private final ScheduledExecutorService executor =
+            Executors.newSingleThreadScheduledExecutor(Background.daemonThreads("Sentinel Network"));
 
     private volatile NetworkDatabase database = NetworkDatabase.EMPTY;
     private volatile NetworkFilter filter;
@@ -114,7 +115,7 @@ public final class NetworkService implements NetworkIntelligence {
 
     public void shutdown() {
         this.executor.shutdownNow();
-        this.http.shutdownNow();
+        Background.shutdownNow(this.http);
     }
 
     private void refresh(final Duration maxAge) {

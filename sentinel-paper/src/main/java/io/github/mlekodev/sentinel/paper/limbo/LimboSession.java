@@ -364,10 +364,12 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     @Override
     public void toClient(final LimboPacket packet) {
-        switch (packet) {
-            case LimboPacket.Raw raw -> this.user.sendPacketSilently(raw.buffer());
-            case LimboPacket.Wrapped wrapped -> this.user.sendPacketSilently(wrapped.wrapper());
-            default -> throw new IllegalArgumentException("cannot send " + packet);
+        if (packet instanceof final LimboPacket.Raw raw) {
+            this.user.sendPacketSilently(raw.buffer());
+        } else if (packet instanceof final LimboPacket.Wrapped wrapped) {
+            this.user.sendPacketSilently(wrapped.wrapper());
+        } else {
+            throw new IllegalArgumentException("cannot send " + packet);
         }
     }
 
@@ -381,12 +383,13 @@ final class LimboSession implements BubblePort<LimboPacket> {
 
     @Override
     public LimboPacket replyTo(final LimboPacket serverPacket) {
-        return switch (serverPacket) {
-            case LimboPacket.KeepAlive keepAlive ->
-                new LimboPacket.Wrapped(new WrapperConfigClientKeepAlive(keepAlive.id()));
-            case LimboPacket.Ping ping -> new LimboPacket.Wrapped(new WrapperConfigClientPong(ping.id()));
-            default -> throw new IllegalArgumentException("no reply for " + serverPacket);
-        };
+        if (serverPacket instanceof final LimboPacket.KeepAlive keepAlive) {
+            return new LimboPacket.Wrapped(new WrapperConfigClientKeepAlive(keepAlive.id()));
+        }
+        if (serverPacket instanceof final LimboPacket.Ping ping) {
+            return new LimboPacket.Wrapped(new WrapperConfigClientPong(ping.id()));
+        }
+        throw new IllegalArgumentException("no reply for " + serverPacket);
     }
 
     @Override

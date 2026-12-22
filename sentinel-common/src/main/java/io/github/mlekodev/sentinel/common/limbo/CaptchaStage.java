@@ -222,7 +222,7 @@ public final class CaptchaStage {
 
     private void sendFrame(final CaptchaChallenge current) {
         // Multi-canvas challenges are not produced yet; only the first canvas is shown.
-        final byte[] canvas = current.frames().get(this.frame).getFirst();
+        final byte[] canvas = current.frames().get(this.frame).get(0);
         final int size = CaptchaChallenge.MAP_SIZE;
         this.user.sendPacketSilently(
                 new WrapperPlayServerMapData(this.mapId, (byte) 0, false, true, List.of(), size, size, 0, 0, canvas));

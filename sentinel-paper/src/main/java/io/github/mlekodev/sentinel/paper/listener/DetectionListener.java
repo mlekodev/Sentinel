@@ -97,7 +97,7 @@ public final class DetectionListener implements Listener {
         this.movement = new MovementReplayDetector(
                 Math.max(20, this.config.movement.windowTicks),
                 Math.max(0, this.config.movement.maxLagTicks),
-                Math.clamp(this.config.movement.correlationThreshold, 0.01, 1.0));
+                Math.max(0.01, Math.min(this.config.movement.correlationThreshold, 1.0)));
     }
 
     public void start() {
@@ -253,7 +253,8 @@ public final class DetectionListener implements Listener {
         }
         Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> {
             final Player player = Bukkit.getPlayer(id);
-            if (player == null || !(player.getAddress() instanceof final InetSocketAddress address)) {
+            final InetSocketAddress address = player == null ? null : player.getAddress();
+            if (address == null || address.getAddress() == null) {
                 return;
             }
             final BotDetectedEvent event =

@@ -42,11 +42,11 @@ public final class CaptchaPolicy {
 
     /** Returns the captcha difficulty in [0, 1]: harder for riskier connections and during attacks. */
     public static double difficulty(final double risk, final boolean attack) {
-        return Math.clamp(0.25 + Math.clamp(risk, 0.0, 1.0) * 0.5 + (attack ? 0.35 : 0.0), 0.0, 1.0);
+        return Math.min(0.25 + Math.max(0.0, Math.min(risk, 1.0)) * 0.5 + (attack ? 0.35 : 0.0), 1.0);
     }
 
     /** Returns the difficulty from {@link #difficulty(double, boolean)}, never below the configured minimum. */
     public static double difficulty(final SentinelConfig.Captcha config, final double risk, final boolean attack) {
-        return Math.max(Math.clamp(config.minDifficulty, 0.0, 1.0), difficulty(risk, attack));
+        return Math.max(Math.max(0.0, Math.min(config.minDifficulty, 1.0)), difficulty(risk, attack));
     }
 }

@@ -52,7 +52,7 @@ public record CaptchaChallenge(
         if (frames.isEmpty()) {
             throw new IllegalArgumentException("a challenge needs at least one frame");
         }
-        final int canvases = frames.getFirst().size();
+        final int canvases = frames.get(0).size();
         for (final List<byte[]> frame : frames) {
             if (frame.isEmpty() || frame.size() != canvases) {
                 throw new IllegalArgumentException("every frame needs the same, non-zero number of canvases");

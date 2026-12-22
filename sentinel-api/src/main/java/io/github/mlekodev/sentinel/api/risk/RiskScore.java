@@ -38,7 +38,7 @@ public record RiskScore(double value) implements Comparable<RiskScore> {
     }
 
     public static RiskScore of(final double value) {
-        return new RiskScore(Math.clamp(value, 0.0, 1.0));
+        return new RiskScore(Math.max(0.0, Math.min(value, 1.0)));
     }
 
     /** Combines two independent signals: {@code 1 - (1 - a)(1 - b)}. */

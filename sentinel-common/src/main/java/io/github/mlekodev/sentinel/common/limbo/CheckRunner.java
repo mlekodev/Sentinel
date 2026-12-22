@@ -72,7 +72,7 @@ public final class CheckRunner {
             pool.set(i, pool.get(j));
             pool.set(j, swap);
         }
-        this.queue = new ArrayDeque<>(pool.subList(0, Math.clamp(count, 0, pool.size())));
+        this.queue = new ArrayDeque<>(pool.subList(0, Math.max(0, Math.min(count, pool.size()))));
         this.context = context;
     }
 

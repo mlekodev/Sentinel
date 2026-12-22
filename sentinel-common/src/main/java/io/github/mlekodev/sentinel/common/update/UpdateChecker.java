@@ -19,6 +19,7 @@ package io.github.mlekodev.sentinel.common.update;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.mlekodev.sentinel.common.concurrent.Background;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -55,8 +56,8 @@ public final class UpdateChecker {
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
-            Thread.ofPlatform().name("Sentinel Updates").daemon().factory());
+    private final ScheduledExecutorService executor =
+            Executors.newSingleThreadScheduledExecutor(Background.daemonThreads("Sentinel Updates"));
 
     private volatile @Nullable Release available;
     private @Nullable ScheduledFuture<?> task;
@@ -101,7 +102,7 @@ public final class UpdateChecker {
 
     public void shutdown() {
         this.executor.shutdownNow();
-        this.http.shutdownNow();
+        Background.shutdownNow(this.http);
     }
 
     private void check() {

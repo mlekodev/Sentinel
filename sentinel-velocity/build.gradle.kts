@@ -16,6 +16,8 @@ dependencies {
 }
 
 tasks {
+    // Velocity 3.5 itself needs Java 21.
+    withType<JavaCompile>().configureEach { options.release = 21 }
     shadowJar {
         archiveBaseName = "Sentinel-Velocity"
         archiveClassifier = ""

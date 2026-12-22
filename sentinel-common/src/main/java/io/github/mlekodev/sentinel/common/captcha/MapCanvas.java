@@ -90,7 +90,7 @@ public final class MapCanvas {
             for (int x = Math.max(0, minX); x <= Math.min(SIZE - 1, maxX); x++) {
                 final float px = x + 0.5f - x0;
                 final float py = y + 0.5f - y0;
-                final float t = length2 == 0f ? 0f : Math.clamp((px * vx + py * vy) / length2, 0f, 1f);
+                final float t = length2 == 0f ? 0f : Math.max(0f, Math.min((px * vx + py * vy) / length2, 1f));
                 final float dx = px - t * vx;
                 final float dy = py - t * vy;
                 if (dx * dx + dy * dy <= r2) {

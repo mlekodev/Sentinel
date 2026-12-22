@@ -16,9 +16,13 @@ java {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = Charsets.UTF_8.name()
-    options.release = 21
+    // Java 17 is the floor: one jar runs on every server from 1.8 to the newest. Velocity raises it to 21.
+    options.release = 17
     options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-serial", "-parameters"))
 }
+
+// Tests never ship and run on the build JDK, so they may use newer APIs.
+tasks.named<JavaCompile>("compileTestJava") { options.release = 21 }
 
 tasks.withType<Javadoc>().configureEach {
     options.encoding = Charsets.UTF_8.name()

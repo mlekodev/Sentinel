@@ -243,7 +243,7 @@ public final class RangeIndex {
         private static List<V4> disjointV4(final List<V4> sorted) {
             final List<V4> out = new ArrayList<>(sorted.size());
             for (final V4 range : sorted) {
-                if (out.isEmpty() || range.start() > out.getLast().end()) {
+                if (out.isEmpty() || range.start() > out.get(out.size() - 1).end()) {
                     out.add(range);
                 }
             }
@@ -253,7 +253,7 @@ public final class RangeIndex {
         private static List<V6> disjointV6(final List<V6> sorted) {
             final List<V6> out = new ArrayList<>(sorted.size());
             for (final V6 range : sorted) {
-                final V6 last = out.isEmpty() ? null : out.getLast();
+                final V6 last = out.isEmpty() ? null : out.get(out.size() - 1);
                 if (last == null || compare(range.startHi(), range.startLo(), last.endHi(), last.endLo()) > 0) {
                     out.add(range);
                 }

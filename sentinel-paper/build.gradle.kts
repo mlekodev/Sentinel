@@ -6,6 +6,10 @@ plugins {
 
 description = "Sentinel plugin for Paper 1.20.6+."
 
+// The server APIs are published for newer JVMs than Sentinel's Java 17 bytecode; they are compile-only, so let
+// Gradle resolve them anyway. Compatibility with old servers is enforced by what the code calls, not by this.
+java { disableAutoTargetJvm() }
+
 // Signatures of Paper server classes that are not part of paper-api. Compile-only, never shipped.
 val stubs: SourceSet by sourceSets.creating
 
