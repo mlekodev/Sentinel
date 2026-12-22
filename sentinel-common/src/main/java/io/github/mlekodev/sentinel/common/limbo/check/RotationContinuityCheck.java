@@ -26,6 +26,7 @@ import io.github.mlekodev.sentinel.api.check.Check;
 import io.github.mlekodev.sentinel.api.check.CheckContext;
 import io.github.mlekodev.sentinel.api.check.CheckResult;
 import io.github.mlekodev.sentinel.api.check.CheckSession;
+import io.github.mlekodev.sentinel.common.limbo.ConfigurationFingerprint;
 import io.github.mlekodev.sentinel.common.limbo.RotationContinuity;
 import java.time.Duration;
 
@@ -52,6 +53,10 @@ public final class RotationContinuityCheck implements Check {
 
     @Override
     public CheckSession start(final CheckContext context) {
+        if (context.protocolVersion() < ConfigurationFingerprint.PROTOCOL_1_9) {
+            // Clients before 1.9 never confirm teleports; the check would fail every real player.
+            return SkippedCheck.INSTANCE;
+        }
         final float base = RotationContinuity.baseYaw(context.random());
         final float delta = RotationContinuity.delta(context.random());
         final int first = context.random().nextInt(1, Integer.MAX_VALUE);

@@ -25,6 +25,7 @@ import io.github.mlekodev.sentinel.api.check.Check;
 import io.github.mlekodev.sentinel.api.check.CheckContext;
 import io.github.mlekodev.sentinel.api.check.CheckResult;
 import io.github.mlekodev.sentinel.api.check.CheckSession;
+import io.github.mlekodev.sentinel.common.limbo.ConfigurationFingerprint;
 import java.time.Duration;
 
 /** Teleports the client with a random id and expects that exact id to be confirmed. */
@@ -42,6 +43,10 @@ public final class TeleportEchoCheck implements Check {
 
     @Override
     public CheckSession start(final CheckContext context) {
+        if (context.protocolVersion() < ConfigurationFingerprint.PROTOCOL_1_9) {
+            // Clients before 1.9 never confirm teleports; the check would fail every real player.
+            return SkippedCheck.INSTANCE;
+        }
         final int teleportId = context.random().nextInt(1, Integer.MAX_VALUE);
         final float yaw = context.random().nextFloat(-180f, 180f);
         context.send(new WrapperPlayServerPlayerPositionAndLook(0.5, 100.0, 0.5, yaw, 0f, (byte) 0, teleportId, false));

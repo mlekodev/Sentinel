@@ -60,7 +60,7 @@ public final class ChunkBatchCheck implements Check {
     public CheckSession start(final CheckContext context) {
         if (context.protocolVersion() < ConfigurationFingerprint.PROTOCOL_1_20_2) {
             // Chunk batches did not exist before 1.20.2; whatever a translator answers proves nothing.
-            return new Done();
+            return SkippedCheck.INSTANCE;
         }
         final RandomGenerator random = context.random();
         final List<Kind> plan = new ArrayList<>(List.of(Kind.EMPTY, Kind.LOW, Kind.HIGH));
@@ -77,18 +77,6 @@ public final class ChunkBatchCheck implements Check {
         final Session session = new Session(context, plan);
         session.sendNext();
         return session;
-    }
-
-    private static final class Done implements CheckSession {
-        @Override
-        public boolean handle(final Object packet) {
-            return false;
-        }
-
-        @Override
-        public CheckResult result() {
-            return CheckResult.PASSED;
-        }
     }
 
     private static final class Session implements CheckSession {

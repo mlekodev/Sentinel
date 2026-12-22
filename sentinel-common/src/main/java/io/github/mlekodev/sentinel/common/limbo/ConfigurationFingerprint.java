@@ -37,6 +37,8 @@ public final class ConfigurationFingerprint {
     /** Stable id, usable in {@code limbo.disabled-checks}. */
     public static final String ID = "configuration-fingerprint";
 
+    /** Protocol of 1.9, the first client that confirms teleports. */
+    public static final int PROTOCOL_1_9 = 107;
     /** Protocol of 1.20.2, which introduced the configuration phase. */
     public static final int PROTOCOL_1_20_2 = 764;
     /** Protocol of 1.20.5, which introduced known packs. */
