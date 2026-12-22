@@ -18,13 +18,17 @@
 package io.github.mlekodev.sentinel.common.limbo;
 
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.protocol.chat.ChatTypes;
+import com.github.retrooper.packetevents.protocol.chat.message.ChatMessageLegacy;
 import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import com.github.retrooper.packetevents.protocol.nbt.NBTInt;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
+import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatMessage;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChatMessage;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerHeldItemChange;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerKeepAlive;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMapData;
@@ -137,17 +141,13 @@ public final class CaptchaStage {
 
     public void start() {
         this.attemptsLeft = Math.max(1, this.plugin.sentinelConfig().captcha.attempts);
-        final ItemStack map = ItemStack.builder()
-                .type(ItemTypes.FILLED_MAP)
-                .amount(1)
-                // The map id lives in a different place on each era of clients; set all three and PacketEvents
-                // writes the one the client's version reads: durability up to 1.12, the "map" NBT tag on
-                // 1.13-1.20.4, the item component since 1.20.5.
-                .legacyData(this.mapId)
-                .nbt("map", new NBTInt(this.mapId))
-                .component(ComponentTypes.MAP_ID, this.mapId)
-                .build();
-        this.user.sendPacketSilently(new WrapperPlayServerSetSlot(0, 0, HOTBAR_CONTAINER_SLOT, map));
+        final ItemStack map = mapItem(this.user.getClientVersion(), this.mapId);
+        if (LegacyMapSlot.needed(this.user.getClientVersion())) {
+            this.user.sendPacketSilently(
+                    new LegacyMapSlot(this.user.getClientVersion(), HOTBAR_CONTAINER_SLOT, this.mapId));
+        } else {
+            this.user.sendPacketSilently(new WrapperPlayServerSetSlot(0, 0, HOTBAR_CONTAINER_SLOT, map));
+        }
         this.user.sendPacketSilently(new WrapperPlayServerHeldItemChange(0));
         this.keepAlive = this.channel
                 .eventLoop()
@@ -267,7 +267,30 @@ public final class CaptchaStage {
     }
 
     private void chat(final Component message) {
-        this.user.sendPacketSilently(new WrapperPlayServerSystemChatMessage(false, message));
+        if (this.user.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_19)) {
+            this.user.sendPacketSilently(new WrapperPlayServerSystemChatMessage(false, message));
+        } else {
+            // System chat only exists since 1.19; older clients read the classic chat packet.
+            this.user.sendPacketSilently(
+                    new WrapperPlayServerChatMessage(new ChatMessageLegacy(message, ChatTypes.SYSTEM)));
+        }
+    }
+
+    /**
+     * The filled map showing canvas {@code mapId}. Each era of clients reads the map id from a different place:
+     * the durability up to 1.12, the "map" NBT tag on 1.13-1.20.4, the item component since 1.20.5.
+     */
+    static ItemStack mapItem(final ClientVersion version, final int mapId) {
+        final ItemStack.Builder builder =
+                ItemStack.builder().type(ItemTypes.FILLED_MAP).amount(1);
+        if (version.isOlderThan(ClientVersion.V_1_13)) {
+            builder.legacyData(mapId);
+        } else if (version.isOlderThan(ClientVersion.V_1_20_5)) {
+            builder.nbt("map", new NBTInt(mapId));
+        } else {
+            builder.component(ComponentTypes.MAP_ID, mapId);
+        }
+        return builder.build();
     }
 
     private void stopAnimation() {
