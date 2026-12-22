@@ -87,6 +87,8 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
     private DetectionListener detection;
     private AttackMonitor attackMonitor;
     private UpdateService updates;
+    /** IPv6 bans by /64; Bukkit's own IP ban list only holds single addresses. */
+    private io.github.mlekodev.sentinel.common.ban.BanList prefixBans;
 
     @Override
     public void onLoad() {
@@ -140,6 +142,13 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
         if (legacy != null) {
             getServer().getPluginManager().registerEvents(legacy, this);
             slf4j().info("Limbo: this server has no configuration phase; verified players are asked to join again");
+        }
+        this.prefixBans = new io.github.mlekodev.sentinel.common.ban.BanList(
+                dataPath().resolve("ipv6-bans.tsv"), Clock.systemUTC());
+        try {
+            this.prefixBans.load();
+        } catch (final IOException exception) {
+            slf4j().warn("Could not read ipv6-bans.tsv; starting with no IPv6 bans", exception);
         }
         this.detection = new DetectionListener(this);
         this.detection.start();
@@ -257,6 +266,11 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
     @Override
     public CaptchaSeed captchaSeed() {
         return this.captchaSeed;
+    }
+
+    /** IPv6 bans by /64 prefix, checked at pre-login. */
+    public io.github.mlekodev.sentinel.common.ban.BanList prefixBans() {
+        return this.prefixBans;
     }
 
     public NetworkService network() {

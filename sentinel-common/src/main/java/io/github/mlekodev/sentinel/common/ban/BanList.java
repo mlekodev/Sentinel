@@ -91,8 +91,10 @@ public final class BanList {
         return active(this.accounts, account.toString());
     }
 
+    /** IPv4 by address; IPv6 by its /64, so a bot rotating inside its prefix stays banned. */
     public boolean isBanned(final InetAddress address) {
-        return active(this.addresses, address.getHostAddress());
+        // Entries saved before /64 keys existed hold the full IPv6 address.
+        return active(this.addresses, addressKey(address)) || active(this.addresses, address.getHostAddress());
     }
 
     /** @param length {@code null} for a permanent ban */
@@ -103,7 +105,24 @@ public final class BanList {
     /** @param length {@code null} for a permanent ban */
     public void ban(final InetAddress address, final @Nullable Duration length, final String reason)
             throws IOException {
-        put(this.addresses, address.getHostAddress(), length, reason);
+        put(this.addresses, addressKey(address), length, reason);
+    }
+
+    /**
+     * The key an address is banned under: the address itself for IPv4, its /64 prefix for IPv6. One IPv6 customer
+     * usually gets a whole /64 and can pick any address in it, so banning a single one stops nothing.
+     */
+    public static String addressKey(final InetAddress address) {
+        final byte[] bytes = address.getAddress();
+        if (bytes.length != 16) {
+            return address.getHostAddress();
+        }
+        final StringBuilder key = new StringBuilder();
+        for (int i = 0; i < 8; i += 2) {
+            key.append(Integer.toHexString(((bytes[i] & 0xFF) << 8) | (bytes[i + 1] & 0xFF)))
+                    .append(':');
+        }
+        return key.append(":/64").toString();
     }
 
     private boolean active(final Map<String, Entry> entries, final String key) {

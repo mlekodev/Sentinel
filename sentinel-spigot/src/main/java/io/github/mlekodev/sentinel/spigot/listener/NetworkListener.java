@@ -39,8 +39,18 @@ public final class NetworkListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPreLogin(final AsyncPlayerPreLoginEvent event) {
-        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED
-                || !this.plugin.sentinelConfig().network.enabled) {
+        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            return;
+        }
+        if (event.getAddress() instanceof java.net.Inet6Address
+                && this.plugin.prefixBans().isBanned(event.getAddress())) {
+            final Messages messages = this.plugin.messages();
+            event.disallow(
+                    AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
+                    messages.legacy(messages.defaultLocale(), "disconnect.bot"));
+            return;
+        }
+        if (!this.plugin.sentinelConfig().network.enabled) {
             return;
         }
         final NetworkFilter.Verdict verdict = this.plugin.network().check(event.getAddress());

@@ -74,4 +74,26 @@ class BanListTest {
         assertThat(bans.isBanned(InetAddress.getByName("198.51.100.1"))).isFalse();
         assertThat(bans.isBanned(InetAddress.getByName("198.51.100.2"))).isTrue();
     }
+
+    @Test
+    void ipv6BansCoverTheWholeSlash64(@TempDir final Path directory) throws Exception {
+        final BanList bans = new BanList(directory.resolve("bans.tsv"), Clock.fixed(NOW, ZoneOffset.UTC));
+        bans.ban(java.net.InetAddress.getByName("2001:db8:1:2::5"), null, "bot");
+        assertThat(bans.isBanned(java.net.InetAddress.getByName("2001:db8:1:2:ffff::9")))
+                .isTrue();
+        assertThat(bans.isBanned(java.net.InetAddress.getByName("2001:db8:1:3::5")))
+                .isFalse();
+        assertThat(BanList.addressKey(java.net.InetAddress.getByName("203.0.113.4")))
+                .isEqualTo("203.0.113.4");
+    }
+
+    @Test
+    void honoursIpv6EntriesSavedAsFullAddresses(@TempDir final Path directory) throws Exception {
+        final Path file = directory.resolve("bans.tsv");
+        final java.net.InetAddress address = java.net.InetAddress.getByName("2001:db8::7");
+        java.nio.file.Files.writeString(file, "ip\t" + address.getHostAddress() + "\t0\told\n");
+        final BanList bans = new BanList(file, Clock.fixed(NOW, ZoneOffset.UTC));
+        bans.load();
+        assertThat(bans.isBanned(address)).isTrue();
+    }
 }

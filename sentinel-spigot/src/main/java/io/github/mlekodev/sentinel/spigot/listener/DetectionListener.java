@@ -288,6 +288,14 @@ public final class DetectionListener implements Listener {
         this.plugin.statistics().recordBlocked();
         if (config().banIp && !io.github.mlekodev.sentinel.common.limiter.Throttle.isExempt(address)) {
             Bukkit.getBanList(BanList.Type.IP).addBan(address.getHostAddress(), message, expires, source);
+            if (address instanceof java.net.Inet6Address) {
+                // A bot can pick any address in its /64; Bukkit cannot ban a range, so Sentinel keeps one.
+                try {
+                    this.plugin.prefixBans().ban(address, length, source);
+                } catch (final java.io.IOException exception) {
+                    this.plugin.slf4j().warn("Could not save the IPv6 ban for {}", player.getName(), exception);
+                }
+            }
         }
         Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), message, expires, source);
         player.kickPlayer(message);
