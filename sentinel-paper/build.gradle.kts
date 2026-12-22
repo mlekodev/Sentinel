@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     id("sentinel.java-conventions")
     alias(libs.plugins.shadow)
@@ -53,10 +55,26 @@ tasks {
         // server may read PacketEvents' descriptor and fail to load the jar.
         transform(com.github.jengelman.gradle.plugins.shadow.transformers.PreserveFirstFoundResourceTransformer::class.java) {
             resources.add("plugin.yml")
+            // Two bundled libraries ship this file; Paper 1.20.5+ refuses jars with duplicate entries.
+            resources.add("META-INF/LICENSE.txt")
         }
         mergeServiceFiles()
     }
+    // Paper's plugin remapper rejects jars with duplicate entries; fail the build instead of shipping one.
+    val checkJar by registering {
+        dependsOn(shadowJar)
+        val jar = shadowJar.flatMap { it.archiveFile }
+        inputs.file(jar)
+        doLast {
+            ZipFile(jar.get().asFile).use { zip ->
+                val duplicates = zip.entries().asSequence().map { it.name }.groupingBy { it }.eachCount()
+                    .filterValues { it > 1 }.keys
+                check(duplicates.isEmpty()) { "Duplicate entries in ${jar.get().asFile.name}: $duplicates" }
+            }
+        }
+    }
     assemble { dependsOn(shadowJar) }
+    check { dependsOn(checkJar) }
     jar { archiveClassifier = "plain" }
     runServer {
         minecraftVersion("1.20.6")
