@@ -48,6 +48,37 @@ class InMemoryVerifiedStoreZeroTest {
     }
 
     @Test
+    void passExpiresWhenUnused() {
+        final java.util.concurrent.atomic.AtomicReference<Instant> now =
+                new java.util.concurrent.atomic.AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
+        final Clock clock = new Clock() {
+            @Override
+            public java.time.ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(final java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        final InMemoryVerifiedStore store = new InMemoryVerifiedStore(clock);
+        final UUID fresh = UUID.randomUUID();
+        final UUID stale = UUID.randomUUID();
+        store.grantPass(fresh);
+        store.grantPass(stale);
+        assertThat(store.consumePass(fresh)).isTrue();
+        assertThat(store.consumePass(fresh)).isFalse();
+        now.set(now.get().plus(InMemoryVerifiedStore.PASS_VALIDITY).plusSeconds(1));
+        assertThat(store.consumePass(stale)).isFalse();
+    }
+
+    @Test
     void defaultConfigVerifiesEveryJoin() {
         assertThat(new io.github.mlekodev.sentinel.common.config.SentinelConfig().limbo.rememberDays)
                 .isZero();

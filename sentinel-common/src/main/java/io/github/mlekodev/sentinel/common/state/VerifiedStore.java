@@ -29,7 +29,10 @@ public interface VerifiedStore {
 
     void revoke(UUID uniqueId);
 
-    /** Lets a player skip verification on their next join only, for example after staff checked them. */
+    /**
+     * Lets a player skip verification on their next join only, for example after staff checked them. An unused pass
+     * expires after a few minutes, so a stale one cannot be used much later.
+     */
     void grantPass(UUID uniqueId);
 
     /** Uses up a pass granted with {@link #grantPass}; returns whether there was one. */

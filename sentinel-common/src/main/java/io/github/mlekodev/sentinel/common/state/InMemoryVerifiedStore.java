@@ -21,7 +21,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -29,7 +28,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class InMemoryVerifiedStore implements VerifiedStore {
 
     private final Map<UUID, Instant> expiries = new ConcurrentHashMap<>();
-    private final Set<UUID> passes = ConcurrentHashMap.newKeySet();
+    /** How long an unused pass stays valid; enough for a staff check or a proxy-to-backend hand-off. */
+    static final Duration PASS_VALIDITY = Duration.ofMinutes(10);
+
+    private final Map<UUID, Instant> passes = new ConcurrentHashMap<>();
     private final Clock clock;
 
     public InMemoryVerifiedStore(final Clock clock) {
@@ -67,11 +69,14 @@ public final class InMemoryVerifiedStore implements VerifiedStore {
 
     @Override
     public void grantPass(final UUID uniqueId) {
-        this.passes.add(uniqueId);
+        final Instant now = this.clock.instant();
+        this.passes.values().removeIf(expiry -> !expiry.isAfter(now));
+        this.passes.put(uniqueId, now.plus(PASS_VALIDITY));
     }
 
     @Override
     public boolean consumePass(final UUID uniqueId) {
-        return this.passes.remove(uniqueId);
+        final Instant expiry = this.passes.remove(uniqueId);
+        return expiry != null && expiry.isAfter(this.clock.instant());
     }
 }
