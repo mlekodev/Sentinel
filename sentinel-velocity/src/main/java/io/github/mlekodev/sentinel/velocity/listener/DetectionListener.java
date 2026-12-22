@@ -58,7 +58,6 @@ public final class DetectionListener {
 
     private final SentinelVelocity plugin;
     private final BanList bans;
-    private final SentinelConfig.Detection config;
     private final ChatClusterDetector chat;
     private final NicknameDetector nicknames;
     private final Map<UUID, Instant> joined = new ConcurrentHashMap<>();
@@ -67,11 +66,10 @@ public final class DetectionListener {
     public DetectionListener(final SentinelVelocity plugin, final BanList bans) {
         this.plugin = plugin;
         this.bans = bans;
-        this.config = plugin.sentinelConfig().detection;
         this.chat = new ChatClusterDetector(
-                Math.max(2, this.config.chat.clusterSize),
-                Duration.ofSeconds(Math.max(1, this.config.chat.clusterWindowSeconds)));
-        this.nicknames = new NicknameDetector(Math.max(2, this.config.nicknames.window), 3);
+                Math.max(2, config().chat.clusterSize),
+                Duration.ofSeconds(Math.max(1, config().chat.clusterWindowSeconds)));
+        this.nicknames = new NicknameDetector(Math.max(2, config().nicknames.window), 3);
     }
 
     @Subscribe(priority = Short.MAX_VALUE)
@@ -101,7 +99,7 @@ public final class DetectionListener {
     public void onPostLogin(final PostLoginEvent event) {
         final Player player = event.getPlayer();
         this.joined.put(player.getUniqueId(), Instant.now());
-        if (!this.config.nicknames.enabled) {
+        if (!config().nicknames.enabled) {
             return;
         }
         final NicknameDetector.Result result;
@@ -136,7 +134,7 @@ public final class DetectionListener {
     public void onChat(final PlayerChatEvent event) {
         final UUID id = event.getPlayer().getUniqueId();
         final Instant since = this.joined.get(id);
-        if (!this.config.chat.enabled
+        if (!config().chat.enabled
                 || since == null
                 || Duration.between(since, Instant.now()).compareTo(FRESH) >= 0) {
             return;
@@ -152,7 +150,7 @@ public final class DetectionListener {
 
     /** Bans a finding at or above the ban threshold: the account and, unless local or private, its address. */
     private void flag(final UUID id, final BotDetectedEvent.Stage stage, final String reason, final double risk) {
-        if (risk < this.config.banThreshold) {
+        if (risk < config().banThreshold) {
             return;
         }
         final Optional<Player> online = this.plugin.proxy().getPlayer(id);
@@ -168,12 +166,12 @@ public final class DetectionListener {
             return;
         }
 
-        final Duration length = this.config.banMinutes > 0 ? Duration.ofMinutes(this.config.banMinutes) : null;
+        final Duration length = config().banMinutes > 0 ? Duration.ofMinutes(config().banMinutes) : null;
         final String stageName = stage.name().toLowerCase(Locale.ROOT);
         final String source = "Sentinel (" + stageName + ": " + reason + ")";
         try {
             this.bans.ban(id, length, source);
-            if (this.config.banIp && !Throttle.isExempt(address)) {
+            if (config().banIp && !Throttle.isExempt(address)) {
                 this.bans.ban(address, length, source);
             }
         } catch (final IOException exception) {
@@ -194,5 +192,13 @@ public final class DetectionListener {
     private net.kyori.adventure.text.Component bannedMessage() {
         final Messages messages = this.plugin.messages();
         return messages.render(messages.defaultLocale(), "disconnect.bot");
+    }
+
+    /**
+     * The current detection settings, read on every use so {@code /sentinel reload} applies to thresholds, bans and
+     * the enabled switches. Detector window sizes are fixed when the detectors are built and need a restart.
+     */
+    private SentinelConfig.Detection config() {
+        return this.plugin.sentinelConfig().detection;
     }
 }

@@ -69,7 +69,6 @@ public final class DetectionListener implements Listener {
     static final long SCAN_TICKS = 100;
 
     private final SentinelPlugin plugin;
-    private final SentinelConfig.Detection config;
     private final ChatClusterDetector chat;
     private final NicknameDetector nicknames;
     private final MovementReplayDetector movement;
@@ -93,20 +92,19 @@ public final class DetectionListener implements Listener {
 
     public DetectionListener(final SentinelPlugin plugin) {
         this.plugin = plugin;
-        this.config = plugin.sentinelConfig().detection;
         this.chat = new ChatClusterDetector(
-                Math.max(2, this.config.chat.clusterSize),
-                Duration.ofSeconds(Math.max(1, this.config.chat.clusterWindowSeconds)));
-        this.nicknames = new NicknameDetector(Math.max(2, this.config.nicknames.window), 3);
+                Math.max(2, config().chat.clusterSize),
+                Duration.ofSeconds(Math.max(1, config().chat.clusterWindowSeconds)));
+        this.nicknames = new NicknameDetector(Math.max(2, config().nicknames.window), 3);
         this.movement = new MovementReplayDetector(
-                Math.max(20, this.config.movement.windowTicks),
-                Math.max(0, this.config.movement.maxLagTicks),
-                Math.max(0.01, Math.min(this.config.movement.correlationThreshold, 1.0)));
+                Math.max(20, config().movement.windowTicks),
+                Math.max(0, config().movement.maxLagTicks),
+                Math.max(0.01, Math.min(config().movement.correlationThreshold, 1.0)));
     }
 
     public void start() {
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
-        if (this.config.movement.enabled) {
+        if (config().movement.enabled) {
             this.ticker = Bukkit.getScheduler().runTaskTimer(this.plugin, this::tick, 1, 1);
             this.scanner = Bukkit.getScheduler().runTaskTimer(this.plugin, this::scan, SCAN_TICKS, SCAN_TICKS);
         }
@@ -129,7 +127,7 @@ public final class DetectionListener implements Listener {
         final Player player = event.getPlayer();
         this.joined.put(player.getUniqueId(), Instant.now());
         this.lastLocation.put(player.getUniqueId(), player.getLocation());
-        if (!this.config.nicknames.enabled) {
+        if (!config().nicknames.enabled) {
             return;
         }
         final NicknameDetector.Result result;
@@ -164,7 +162,7 @@ public final class DetectionListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onChat(final AsyncPlayerChatEvent event) {
         final UUID id = event.getPlayer().getUniqueId();
-        if (!this.config.chat.enabled || !isFresh(id)) {
+        if (!config().chat.enabled || !isFresh(id)) {
             return;
         }
         final String text = event.getMessage();
@@ -253,7 +251,7 @@ public final class DetectionListener implements Listener {
      * staff. Findings below the threshold are ignored.
      */
     private void flag(final UUID id, final BotDetectedEvent.Stage stage, final String reason, final double risk) {
-        if (risk < this.config.banThreshold) {
+        if (risk < config().banThreshold) {
             return;
         }
         Bukkit.getScheduler().runTaskAsynchronously(this.plugin, () -> {
@@ -283,12 +281,12 @@ public final class DetectionListener implements Listener {
             return;
         }
         final java.time.Duration length =
-                this.config.banMinutes > 0 ? java.time.Duration.ofMinutes(this.config.banMinutes) : null;
+                config().banMinutes > 0 ? java.time.Duration.ofMinutes(config().banMinutes) : null;
         final String source = "Sentinel (" + stage.name().toLowerCase(Locale.ROOT) + ": " + reason + ")";
         final String message = this.plugin.messages().legacy(player, "disconnect.bot");
         final @Nullable Date expires = length == null ? null : new Date(System.currentTimeMillis() + length.toMillis());
         this.plugin.statistics().recordBlocked();
-        if (this.config.banIp && !io.github.mlekodev.sentinel.common.limiter.Throttle.isExempt(address)) {
+        if (config().banIp && !io.github.mlekodev.sentinel.common.limiter.Throttle.isExempt(address)) {
             Bukkit.getBanList(BanList.Type.IP).addBan(address.getHostAddress(), message, expires, source);
         }
         Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), message, expires, source);
@@ -317,5 +315,13 @@ public final class DetectionListener implements Listener {
             d += 360;
         }
         return d;
+    }
+
+    /**
+     * The current detection settings, read on every use so {@code /sentinel reload} applies to thresholds, bans and
+     * the enabled switches. Detector window sizes are fixed when the detectors are built and need a restart.
+     */
+    private SentinelConfig.Detection config() {
+        return this.plugin.sentinelConfig().detection;
     }
 }
