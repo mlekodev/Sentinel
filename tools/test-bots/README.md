@@ -1,6 +1,6 @@
 # Sentinel test bots
 
-Local clients for exercising Sentinel on a development server (`./gradlew :sentinel-paper:runServer`,
+Local clients for exercising Sentinel on a development server (`./gradlew :sentinel-spigot:runServer`,
 `online-mode=false`, port 25599). Only point them at servers you run yourself.
 
 ```sh

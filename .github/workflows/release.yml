@@ -37,7 +37,7 @@ jobs:
           prerelease=""
           case "${{ steps.version.outputs.value }}" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" \
-            sentinel-paper/build/libs/Sentinel-Paper-${{ steps.version.outputs.value }}.jar \
+            sentinel-spigot/build/libs/Sentinel-Spigot-${{ steps.version.outputs.value }}.jar \
             sentinel-velocity/build/libs/Sentinel-Velocity-${{ steps.version.outputs.value }}.jar \
             --title "Sentinel ${{ steps.version.outputs.value }}" \
             --generate-notes $prerelease

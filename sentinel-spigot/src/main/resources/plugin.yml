@@ -1,0 +1,36 @@
+name: Sentinel
+version: '${version}'
+main: io.github.mlekodev.sentinel.spigot.SentinelPlugin
+# Ignored before 1.13; from 1.13 up it keeps the server from loading Sentinel in legacy-material mode.
+api-version: '1.13'
+description: Antibot for Bukkit, Spigot and Paper with a virtual limbo, captcha, network filtering and in-game bot detection.
+authors: [mlekodev]
+website: https://github.com/mlekodev/Sentinel
+
+# The bundled PacketEvents talks to ViaVersion when it is installed, so Sentinel loads after it.
+softdepend: [ViaVersion, ViaBackwards]
+
+commands:
+  sentinel:
+    description: Sentinel antibot.
+    aliases: [antibot]
+    permission: sentinel.command
+
+permissions:
+  sentinel.command:
+    description: Use /sentinel.
+    default: op
+  sentinel.command.reload:
+    default: op
+  sentinel.command.attack:
+    default: op
+  sentinel.command.verify:
+    default: op
+  sentinel.command.lookup:
+    default: op
+  sentinel.alerts:
+    description: Receive bot alerts and attack notifications.
+    default: op
+  sentinel.updates:
+    description: Get told when a new Sentinel release is available.
+    default: op

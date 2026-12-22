@@ -31,11 +31,11 @@ jobs:
       - name: Build
         run: ./gradlew build --console=plain
 
-      - name: Upload Paper jar
+      - name: Upload Spigot jar
         uses: actions/upload-artifact@v4
         with:
-          name: Sentinel-Paper
-          path: sentinel-paper/build/libs/Sentinel-Paper-*.jar
+          name: Sentinel-Spigot
+          path: sentinel-spigot/build/libs/Sentinel-Spigot-*.jar
           if-no-files-found: error
 
       - name: Upload Velocity jar

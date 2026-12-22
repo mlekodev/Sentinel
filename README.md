@@ -110,7 +110,7 @@ Download the jar for your platform from [GitHub Releases](https://github.com/mle
 
 ### Bukkit, Spigot and Paper
 
-1. Put `Sentinel-Paper-<version>.jar` in the server's `plugins/` folder. The same jar works on Spigot and every fork.
+1. Put `Sentinel-Spigot-<version>.jar` in the server's `plugins/` folder. The same jar works on Spigot and every fork.
 2. Start the server. Sentinel creates `config.yml` and `lang/` in `plugins/Sentinel/`.
 
 ### Velocity
@@ -204,8 +204,8 @@ sentinel.events().subscribe(PlayerVerifiedEvent.class, event -> { /* ... */ });
 ## Building from source
 
 ```sh
-./gradlew build                          # Sentinel-Paper-<version>.jar and Sentinel-Velocity-<version>.jar
-./gradlew :sentinel-paper:runServer      # test server on 1.20.6 with ViaVersion
+./gradlew build                          # Sentinel-Spigot-<version>.jar and Sentinel-Velocity-<version>.jar
+./gradlew :sentinel-spigot:runServer      # test server on 1.20.6 with ViaVersion
 ./gradlew :sentinel-velocity:runVelocity # test proxy
 ```
 
