@@ -32,13 +32,17 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSy
 import io.github.mlekodev.sentinel.api.captcha.CaptchaChallenge;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaStyle;
+import io.github.mlekodev.sentinel.common.concurrent.Background;
 import io.netty.channel.Channel;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -53,6 +57,19 @@ import org.jspecify.annotations.Nullable;
  * pointless. Challenges render off the network thread; everything else runs on the channel's event loop.
  */
 public final class CaptchaStage {
+
+    /**
+     * Renders captchas off the event loops. Its own bounded pool, not the JVM-wide common pool the server and other
+     * plugins share: during an attack a full queue fails the new session instead of growing without limit.
+     */
+    private static final ExecutorService RENDERER = new ThreadPoolExecutor(
+            Math.max(1, Runtime.getRuntime().availableProcessors() / 2),
+            Math.max(1, Runtime.getRuntime().availableProcessors() / 2),
+            30,
+            TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(1024),
+            Background.daemonThreads("Sentinel Captcha"),
+            new ThreadPoolExecutor.AbortPolicy());
 
     /** Receives the outcome; called on the event loop, at most once. */
     public interface Listener {
@@ -182,21 +199,27 @@ public final class CaptchaStage {
         final CaptchaGenerator generator = this.generators.get(SEEDS.nextInt(this.generators.size()));
         final CaptchaStyle style = new CaptchaStyle(this.plugin.captchaSeed().current(), this.difficulty);
         final long seed = SEEDS.nextLong();
-        CompletableFuture.supplyAsync(() -> generator.generate(style, new SplittableRandom(seed)))
-                .whenComplete((generated, error) -> this.channel.eventLoop().execute(() -> {
-                    if (this.finished || expected != this.generation) {
-                        return;
-                    }
-                    try {
-                        if (error != null) {
-                            throw new IllegalStateException("captcha generator " + generator.id() + " failed", error);
-                        }
-                        show(generated);
-                    } catch (final RuntimeException failure) {
-                        stop();
-                        this.listener.error(failure);
-                    }
-                }));
+        CompletableFuture<CaptchaChallenge> render;
+        try {
+            render = CompletableFuture.supplyAsync(
+                    () -> generator.generate(style, new SplittableRandom(seed)), RENDERER);
+        } catch (final java.util.concurrent.RejectedExecutionException saturated) {
+            render = CompletableFuture.failedFuture(saturated);
+        }
+        render.whenComplete((generated, error) -> this.channel.eventLoop().execute(() -> {
+            if (this.finished || expected != this.generation) {
+                return;
+            }
+            try {
+                if (error != null) {
+                    throw new IllegalStateException("captcha generator " + generator.id() + " failed", error);
+                }
+                show(generated);
+            } catch (final RuntimeException failure) {
+                stop();
+                this.listener.error(failure);
+            }
+        }));
     }
 
     private void show(final CaptchaChallenge generated) {
