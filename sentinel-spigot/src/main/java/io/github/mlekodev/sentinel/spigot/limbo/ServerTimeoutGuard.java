@@ -19,6 +19,10 @@ package io.github.mlekodev.sentinel.spigot.limbo;
 
 import io.netty.channel.Channel;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 
@@ -30,8 +34,9 @@ import org.slf4j.Logger;
  * seconds later unless the acknowledgement arrives. The limbo holds that acknowledgement back for as long as the
  * checks and the captcha take, so this guard periodically moves {@code closedListenerTime} to "now".
  *
- * <p>Paper 1.20.5+ runs with Mojang mappings, so the field and method names are stable. If they ever change the
- * guard logs one warning and does nothing; the limbo then works only within the server's 15 second window.
+ * <p>Paper 1.20.5+ runs with Mojang mappings, so the field and method are found by name. Spigot shortens those names,
+ * so there they are found by their type and position. If neither works the guard logs one warning and does nothing;
+ * the limbo then works only within the server's 15 second window.
  */
 final class ServerTimeoutGuard {
 
@@ -40,6 +45,8 @@ final class ServerTimeoutGuard {
 
     private static final String CONNECTION_HANDLER = "packet_handler";
     private static final String CLOSED_TIME_FIELD = "closedListenerTime";
+    private static final String LISTENER_TYPE = "net.minecraft.network.PacketListener";
+    private static final String COMMON_LISTENER = "net.minecraft.server.network.ServerCommonPacketListenerImpl";
     private static final AtomicBoolean WARNED = new AtomicBoolean();
 
     private ServerTimeoutGuard() {}
@@ -51,8 +58,7 @@ final class ServerTimeoutGuard {
             if (connection == null) {
                 return false;
             }
-            final Object listener =
-                    connection.getClass().getMethod("getPacketListener").invoke(connection);
+            final Object listener = listenerGetter(connection.getClass()).invoke(connection);
             if (listener == null) {
                 return false;
             }
@@ -70,6 +76,18 @@ final class ServerTimeoutGuard {
         }
     }
 
+    /** The only public method without parameters that returns the connection's {@code PacketListener}. */
+    private static Method listenerGetter(final Class<?> connection) throws NoSuchMethodException {
+        for (final Method method : connection.getMethods()) {
+            if (method.getParameterCount() == 0
+                    && !Modifier.isStatic(method.getModifiers())
+                    && method.getReturnType().getName().equals(LISTENER_TYPE)) {
+                return method;
+            }
+        }
+        throw new NoSuchMethodException(LISTENER_TYPE + " getter on " + connection.getName());
+    }
+
     private static Field findField(final Class<?> start) throws NoSuchFieldException {
         for (Class<?> type = start; type != null; type = type.getSuperclass()) {
             try {
@@ -80,6 +98,19 @@ final class ServerTimeoutGuard {
                 }
             } catch (final NoSuchFieldException ignored) {
                 // keep walking up
+            }
+        }
+        for (Class<?> type = start; type != null; type = type.getSuperclass()) {
+            if (type.getName().equals(COMMON_LISTENER)) {
+                // Declared in this order: keepAliveTime, keepAliveChallenge, closedListenerTime.
+                final List<Field> longs = Arrays.stream(type.getDeclaredFields())
+                        .filter(field -> field.getType() == long.class && !Modifier.isStatic(field.getModifiers()))
+                        .toList();
+                if (longs.size() == 3) {
+                    final Field field = longs.get(2);
+                    field.setAccessible(true);
+                    return field;
+                }
             }
         }
         throw new NoSuchFieldException(CLOSED_TIME_FIELD + " on " + start.getName());
