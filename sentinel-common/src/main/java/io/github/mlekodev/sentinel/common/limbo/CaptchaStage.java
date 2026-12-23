@@ -38,6 +38,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSy
 import io.github.mlekodev.sentinel.api.captcha.CaptchaChallenge;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaGenerator;
 import io.github.mlekodev.sentinel.api.captcha.CaptchaStyle;
+import io.github.mlekodev.sentinel.common.captcha.LookAlikes;
 import io.github.mlekodev.sentinel.common.concurrent.Background;
 import io.netty.channel.Channel;
 import java.security.SecureRandom;
@@ -185,7 +186,7 @@ public final class CaptchaStage {
         if (this.finished || current == null) {
             return;
         }
-        if (current.matches(input)) {
+        if (LookAlikes.matches(current, input)) {
             stop();
             this.listener.solved();
             return;
