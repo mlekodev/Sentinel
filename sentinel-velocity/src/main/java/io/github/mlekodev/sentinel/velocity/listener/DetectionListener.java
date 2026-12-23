@@ -158,6 +158,9 @@ public final class DetectionListener {
             return;
         }
         final Player player = online.get();
+        if (stage == BotDetectedEvent.Stage.NICKNAME && this.bans.isForgiven(player.getUsername())) {
+            return;
+        }
         final InetAddress address = player.getRemoteAddress().getAddress();
         final BotDetectedEvent detected = this.plugin
                 .events()
@@ -170,9 +173,9 @@ public final class DetectionListener {
         final String stageName = stage.name().toLowerCase(Locale.ROOT);
         final String source = "Sentinel (" + stageName + ": " + reason + ")";
         try {
-            this.bans.ban(id, length, source);
+            this.bans.ban(id, length, source, player.getUsername());
             if (config().banIp && !Throttle.isExempt(address)) {
-                this.bans.ban(address, length, source);
+                this.bans.ban(address, length, source, player.getUsername());
             }
         } catch (final IOException exception) {
             this.plugin.logger().warn("Could not save the ban for {}", player.getUsername(), exception);

@@ -260,6 +260,10 @@ public final class DetectionListener implements Listener {
             if (address == null || address.getAddress() == null) {
                 return;
             }
+            if (stage == BotDetectedEvent.Stage.NICKNAME
+                    && this.plugin.prefixBans().isForgiven(player.getName())) {
+                return;
+            }
             final BotDetectedEvent event =
                     new BotDetectedEvent(id, player.getName(), address.getAddress(), stage, reason, RiskScore.of(risk));
             this.plugin.events().post(event);
@@ -282,7 +286,8 @@ public final class DetectionListener implements Listener {
         }
         final java.time.Duration length =
                 config().banMinutes > 0 ? java.time.Duration.ofMinutes(config().banMinutes) : null;
-        final String source = "Sentinel (" + stage.name().toLowerCase(Locale.ROOT) + ": " + reason + ")";
+        final String source =
+                "Sentinel (" + stage.name().toLowerCase(Locale.ROOT) + ": " + reason + ", " + player.getName() + ")";
         final String message = this.plugin.messages().legacy(player, "disconnect.bot");
         final @Nullable Date expires = length == null ? null : new Date(System.currentTimeMillis() + length.toMillis());
         this.plugin.statistics().recordBlocked();
@@ -291,7 +296,7 @@ public final class DetectionListener implements Listener {
             if (address instanceof java.net.Inet6Address) {
                 // A bot can pick any address in its /64; Bukkit cannot ban a range, so Sentinel keeps one.
                 try {
-                    this.plugin.prefixBans().ban(address, length, source);
+                    this.plugin.prefixBans().ban(address, length, source, player.getName());
                 } catch (final java.io.IOException exception) {
                     this.plugin.slf4j().warn("Could not save the IPv6 ban for {}", player.getName(), exception);
                 }

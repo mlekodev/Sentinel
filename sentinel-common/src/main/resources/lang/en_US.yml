@@ -91,6 +91,8 @@ command:
     disabled: "<prefix><text>Attack mode <primary>disabled</primary>.</text>"
   verify: "<prefix><text><primary><player></primary> will join next time without the check.</text>"
   lookup: "<prefix><text><ip> <deep>→</deep> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
+  unban: "<prefix><text>Unbanned <primary><target></primary>.</text>"
+  not-banned: "<prefix><text><primary><target></primary> is not banned by Sentinel.</text>"
   status:
     - "<prefix><text>Status</text>"
     - "  <muted>Attack mode</muted> <primary><attack></primary>"

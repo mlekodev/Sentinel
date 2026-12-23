@@ -30,17 +30,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Sentinel's own ban list, for platforms without one (Velocity). Accounts and addresses are banned on this
- * server only and kept in a small tab-separated file: {@code kind, key, until (epoch ms or 0), reason}.
+ * server only and kept in a small tab-separated file: {@code kind, key, until (epoch ms or 0), reason, player}.
+ * The player name is missing in files written by older versions.
  */
 public final class BanList {
 
-    private record Entry(long untilMillis, String reason) {
+    private record Entry(long untilMillis, String reason, String player) {
 
         boolean active(final Instant now) {
             return this.untilMillis == 0 || now.toEpochMilli() < this.untilMillis;
@@ -54,6 +56,8 @@ public final class BanList {
     private final Clock clock;
     private final Map<String, Entry> accounts = new ConcurrentHashMap<>();
     private final Map<String, Entry> addresses = new ConcurrentHashMap<>();
+    /** Lower-case names staff unbanned since the start; kept in memory only. */
+    private final Set<String> forgiven = ConcurrentHashMap.newKeySet();
 
     public BanList(final Path file, final Clock clock) {
         this.file = file;
@@ -68,7 +72,7 @@ public final class BanList {
             return;
         }
         for (final String line : Files.readAllLines(this.file, StandardCharsets.UTF_8)) {
-            final String[] parts = line.split("\t", 4);
+            final String[] parts = line.split("\t", 5);
             if (parts.length < 4) {
                 continue;
             }
@@ -78,7 +82,7 @@ public final class BanList {
             } catch (final NumberFormatException ignored) {
                 continue;
             }
-            final Entry entry = new Entry(until, parts[3]);
+            final Entry entry = new Entry(until, parts[3], parts.length > 4 ? parts[4] : "");
             switch (parts[0]) {
                 case ACCOUNT -> this.accounts.put(parts[1].toLowerCase(Locale.ROOT), entry);
                 case ADDRESS -> this.addresses.put(parts[1], entry);
@@ -98,14 +102,44 @@ public final class BanList {
     }
 
     /** @param length {@code null} for a permanent ban */
-    public void ban(final UUID account, final @Nullable Duration length, final String reason) throws IOException {
-        put(this.accounts, account.toString(), length, reason);
+    public void ban(final UUID account, final @Nullable Duration length, final String reason, final String player)
+            throws IOException {
+        put(this.accounts, account.toString(), length, reason, player);
     }
 
     /** @param length {@code null} for a permanent ban */
-    public void ban(final InetAddress address, final @Nullable Duration length, final String reason)
+    public void ban(
+            final InetAddress address, final @Nullable Duration length, final String reason, final String player)
             throws IOException {
-        put(this.addresses, addressKey(address), length, reason);
+        put(this.addresses, addressKey(address), length, reason, player);
+    }
+
+    /** Lifts every ban made because of {@code player}, account and address; returns whether there was one. */
+    public synchronized boolean unban(final String player) throws IOException {
+        this.forgiven.add(player.toLowerCase(Locale.ROOT));
+        final boolean account =
+                this.accounts.values().removeIf(entry -> entry.player().equalsIgnoreCase(player));
+        final boolean address =
+                this.addresses.values().removeIf(entry -> entry.player().equalsIgnoreCase(player));
+        if (account || address) {
+            save();
+        }
+        return account || address;
+    }
+
+    /** Whether staff unbanned {@code player} since the start, so a similar name must not ban them again. */
+    public boolean isForgiven(final String player) {
+        return this.forgiven.contains(player.toLowerCase(Locale.ROOT));
+    }
+
+    /** Lifts the ban on {@code address}, for IPv6 on its whole /64; returns whether there was one. */
+    public synchronized boolean unban(final InetAddress address) throws IOException {
+        final boolean current = this.addresses.remove(addressKey(address)) != null;
+        final boolean old = this.addresses.remove(address.getHostAddress()) != null;
+        if (current || old) {
+            save();
+        }
+        return current || old;
     }
 
     /**
@@ -131,11 +165,15 @@ public final class BanList {
     }
 
     private synchronized void put(
-            final Map<String, Entry> entries, final String key, final @Nullable Duration length, final String reason)
+            final Map<String, Entry> entries,
+            final String key,
+            final @Nullable Duration length,
+            final String reason,
+            final String player)
             throws IOException {
         final long until =
                 length == null ? 0 : this.clock.instant().plus(length).toEpochMilli();
-        entries.put(key, new Entry(until, reason.replace('\t', ' ').replace('\n', ' ')));
+        entries.put(key, new Entry(until, reason.replace('\t', ' ').replace('\n', ' '), player));
         save();
     }
 
@@ -145,12 +183,14 @@ public final class BanList {
         final List<String> lines = new ArrayList<>();
         this.accounts.forEach((key, entry) -> {
             if (entry.active(now)) {
-                lines.add(String.join("\t", ACCOUNT, key, Long.toString(entry.untilMillis()), entry.reason()));
+                lines.add(String.join(
+                        "\t", ACCOUNT, key, Long.toString(entry.untilMillis()), entry.reason(), entry.player()));
             }
         });
         this.addresses.forEach((key, entry) -> {
             if (entry.active(now)) {
-                lines.add(String.join("\t", ADDRESS, key, Long.toString(entry.untilMillis()), entry.reason()));
+                lines.add(String.join(
+                        "\t", ADDRESS, key, Long.toString(entry.untilMillis()), entry.reason(), entry.player()));
             }
         });
         final Path parent = this.file.toAbsolutePath().getParent();

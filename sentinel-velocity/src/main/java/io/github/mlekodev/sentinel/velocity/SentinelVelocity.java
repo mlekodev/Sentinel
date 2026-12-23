@@ -317,6 +317,11 @@ public final class SentinelVelocity implements LimboHost {
         player.setGameProfileProperties(properties);
     }
 
+    /** Accounts and addresses banned on this proxy. */
+    public BanList bans() {
+        return this.bans;
+    }
+
     /** Lets {@code name} skip the limbo on their next join only. */
     public void grantPass(final String name) {
         final long now = System.nanoTime();

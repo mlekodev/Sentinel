@@ -66,7 +66,11 @@ public final class SentinelCommand {
                 .then(BrigadierCommand.literalArgumentBuilder("verify")
                         .requires(permission("sentinel.command.verify"))
                         .then(BrigadierCommand.requiredArgumentBuilder("player", StringArgumentType.word())
-                                .executes(command::verify))));
+                                .executes(command::verify)))
+                .then(BrigadierCommand.literalArgumentBuilder("unban")
+                        .requires(permission("sentinel.command.unban"))
+                        .then(BrigadierCommand.requiredArgumentBuilder("target", StringArgumentType.greedyString())
+                                .executes(command::unban))));
     }
 
     private int status(final CommandContext<CommandSource> context) {
@@ -121,6 +125,27 @@ public final class SentinelCommand {
         // One join without the limbo and captcha; later joins are verified again as usual.
         this.plugin.grantPass(name);
         this.plugin.messages().send(context.getSource(), "command.verify", Placeholder.unparsed("player", name));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private int unban(final CommandContext<CommandSource> context) {
+        final String target = StringArgumentType.getString(context, "target").strip();
+        final Optional<InetAddress> address = Addresses.parseLiteral(target);
+        final boolean lifted;
+        try {
+            lifted = address.isPresent()
+                    ? this.plugin.bans().unban(address.get())
+                    : this.plugin.bans().unban(target);
+        } catch (final IOException exception) {
+            this.plugin.logger().error("Could not save the bans", exception);
+            return 0;
+        }
+        this.plugin
+                .messages()
+                .send(
+                        context.getSource(),
+                        lifted ? "command.unban" : "command.not-banned",
+                        Placeholder.unparsed("target", target));
         return Command.SINGLE_SUCCESS;
     }
 

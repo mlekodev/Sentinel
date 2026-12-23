@@ -91,6 +91,8 @@ command:
     disabled: "<prefix><text>Tryb ataku <primary>wyłączony</primary>.</text>"
   verify: "<prefix><text><primary><player></primary> wejdzie następnym razem bez sprawdzania.</text>"
   lookup: "<prefix><text><ip> <deep>→</deep> <primary><category></primary> <muted>AS<asn> <org></muted></text>"
+  unban: "<prefix><text>Zdjęto bana: <primary><target></primary>.</text>"
+  not-banned: "<prefix><text><primary><target></primary> nie ma bana od Sentinela.</text>"
   status:
     - "<prefix><text>Status</text>"
     - "  <muted>Tryb ataku</muted> <primary><attack></primary>"

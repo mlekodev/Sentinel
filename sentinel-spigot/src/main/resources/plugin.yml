@@ -28,6 +28,8 @@ permissions:
     default: op
   sentinel.command.lookup:
     default: op
+  sentinel.command.unban:
+    default: op
   sentinel.alerts:
     description: Receive bot alerts and attack notifications.
     default: op

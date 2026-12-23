@@ -33,6 +33,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.BanEntry;
+import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -42,13 +44,14 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /sentinel}: status, reload, attack on|off, IP lookup and manual verification.
+ * {@code /sentinel}: status, reload, attack on|off, IP lookup, manual verification and unban.
  *
  * <p>A plain Bukkit command, declared in {@code plugin.yml}, so it works on every server from Spigot 1.8 up.
  */
 public final class SentinelCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = Arrays.asList("status", "reload", "attack", "lookup", "verify");
+    private static final List<String> SUBCOMMANDS =
+            Arrays.asList("status", "reload", "attack", "lookup", "verify", "unban");
 
     private final SentinelPlugin plugin;
 
@@ -97,6 +100,15 @@ public final class SentinelCommand implements CommandExecutor, TabCompleter {
                         verify(sender, args[1]);
                     } else {
                         usage(sender, label + " verify <player>");
+                    }
+                }
+                break;
+            case "unban":
+                if (allowed(sender, "sentinel.command.unban")) {
+                    if (args.length == 2) {
+                        unban(sender, args[1]);
+                    } else {
+                        usage(sender, label + " unban <player|ip>");
                     }
                 }
                 break;
@@ -190,6 +202,56 @@ public final class SentinelCommand implements CommandExecutor, TabCompleter {
         // One join without the limbo and captcha; later joins are verified again as usual.
         this.plugin.verified().grantPass(id);
         this.plugin.messages().send(sender, "command.verify", Placeholder.unparsed("player", name));
+    }
+
+    /** Lifts Sentinel's bans only; a ban made by staff or another plugin stays. */
+    private void unban(final CommandSender sender, final String target) {
+        final Optional<InetAddress> address = Addresses.parseLiteral(target);
+        final BanList names = Bukkit.getBanList(BanList.Type.NAME);
+        final BanList addresses = Bukkit.getBanList(BanList.Type.IP);
+        boolean lifted = false;
+        for (final BanEntry entry : addresses.getBanEntries()) {
+            final String source = entry.getSource();
+            final boolean matches = address.isPresent()
+                    ? Addresses.parseLiteral(entry.getTarget())
+                            .filter(banned -> sameKey(banned, address.get()))
+                            .isPresent()
+                    : endsWithName(source, target);
+            if (matches && bySentinel(source)) {
+                addresses.pardon(entry.getTarget());
+                lifted = true;
+            }
+        }
+        if (address.isEmpty()) {
+            final BanEntry entry = names.getBanEntry(target);
+            if (entry != null && bySentinel(entry.getSource())) {
+                names.pardon(entry.getTarget());
+                lifted = true;
+            }
+        }
+        try {
+            lifted |= address.isPresent()
+                    ? this.plugin.prefixBans().unban(address.get())
+                    : this.plugin.prefixBans().unban(target);
+        } catch (final IOException exception) {
+            this.plugin.slf4j().error("Could not save the IPv6 bans", exception);
+        }
+        this.plugin
+                .messages()
+                .send(sender, lifted ? "command.unban" : "command.not-banned", Placeholder.unparsed("target", target));
+    }
+
+    private static boolean bySentinel(final String source) {
+        return source != null && source.startsWith("Sentinel (");
+    }
+
+    private static boolean endsWithName(final String source, final String name) {
+        return source != null && source.toLowerCase(Locale.ROOT).endsWith(", " + name.toLowerCase(Locale.ROOT) + ")");
+    }
+
+    private static boolean sameKey(final InetAddress first, final InetAddress second) {
+        return io.github.mlekodev.sentinel.common.ban.BanList.addressKey(first)
+                .equals(io.github.mlekodev.sentinel.common.ban.BanList.addressKey(second));
     }
 
     private void lookup(final CommandSender sender, final String raw) {
