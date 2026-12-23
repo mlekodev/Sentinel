@@ -139,6 +139,7 @@ When it runs on both, set the same long, random `proxy.shared-secret` in every `
 | `/sentinel attack on\|off` | `sentinel.command.attack` | Forces attack mode; `on` also rotates the captcha seed |
 | `/sentinel lookup <ip>` | `sentinel.command.lookup` | Network category, ASN and organisation of an address |
 | `/sentinel verify <player>` | `sentinel.command.verify` | Lets a player skip limbo and captcha once |
+| `/sentinel unban <player\|ip>` | `sentinel.command.unban` | Lifts Sentinel's bans on a player and their address, or on an address (IPv6: its whole /64) |
 
 On Paper, operators have every permission by default. On Velocity, grant them with a permission plugin.
 
