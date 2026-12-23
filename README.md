@@ -40,6 +40,8 @@ Minecraft versions older than 1.20.2 have no configuration phase, so on such a s
 
 Paper 1.8.8 on Java 17 drops every connection with `Unable to access address of buffer` unless you set `use-native-transport=false` in `server.properties`. This happens without Sentinel too.
 
+Paper 26.4.1 is not supported yet: the bundled PacketEvents knows Minecraft versions up to 26.4.
+
 Some old Paper versions refuse to start on Java 17 by themselves:
 
 - **1.13.2, 1.15.2 and 1.16.5** start with `-DPaper.IgnoreJavaVersion=true` before `-jar`. On 1.13.2 and 1.15.2 the console then shows `Unsupported class file major version 61` while Sentinel loads. Sentinel still works.
