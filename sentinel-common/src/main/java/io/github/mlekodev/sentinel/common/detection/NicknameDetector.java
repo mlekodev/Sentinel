@@ -17,6 +17,8 @@
  */
 package io.github.mlekodev.sentinel.common.detection;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -44,8 +46,14 @@ public final class NicknameDetector {
     /** Risk of every name in a generated series. */
     static final double SERIES_RISK = 0.75;
 
-    /** Shared prefix or suffix length that ties a series together. */
-    static final int AFFIX = 3;
+    /** Shortest shared part in front of the digits that ties a series together. */
+    static final int STEM = 3;
+
+    /** Fewest digits a generated name ends with; real players often add one or two, such as a birth year. */
+    static final int DIGITS = 3;
+
+    /** Joins further apart than this are unrelated. */
+    static final Duration MAX_AGE = Duration.ofSeconds(60);
 
     /** Random-looking names with one shape needed for a random-burst series. */
     static final int RANDOM_BURST = 4;
@@ -55,7 +63,7 @@ public final class NicknameDetector {
         static final Result CLEAN = new Result(0.0, List.of(), Set.of());
     }
 
-    private record Join(UUID player, String name, String shape, String coarse, boolean random) {}
+    private record Join(UUID player, String name, String shape, String coarse, boolean random, Instant time) {}
 
     private final Deque<Join> recent = new ArrayDeque<>();
     private final int window;
@@ -75,8 +83,15 @@ public final class NicknameDetector {
 
     /** Records a join and scores it. {@code series} lists every player in the series the name belongs to. */
     public Result observe(final UUID player, final String name) {
+        return observe(player, name, Instant.now());
+    }
+
+    /** As {@link #observe(UUID, String)}, at a given time. */
+    Result observe(final UUID player, final String name, final Instant now) {
+        final Instant oldest = now.minus(MAX_AGE);
+        this.recent.removeIf(join -> join.time().isBefore(oldest));
         final String shape = shape(name);
-        final Join join = new Join(player, name, shape, coarse(shape), looksRandom(name));
+        final Join join = new Join(player, name, shape, coarse(shape), looksRandom(name), now);
         final Set<UUID> affixSeries = new LinkedHashSet<>();
         final Set<UUID> randomSeries = new LinkedHashSet<>();
         affixSeries.add(player);
@@ -85,7 +100,7 @@ public final class NicknameDetector {
             if (other.player().equals(player)) {
                 continue;
             }
-            if (other.shape().equals(join.shape()) && sharesAffix(other.name(), name)) {
+            if (other.shape().equals(join.shape()) && sharesStem(other.name(), name)) {
                 affixSeries.add(other.player());
             }
             // Generators often randomise letter case too, so random names compare by case-free shape.
@@ -158,12 +173,17 @@ public final class NicknameDetector {
         return letters >= 6 && (longestRun >= 5 || (double) vowels / letters < 0.15);
     }
 
-    private static boolean sharesAffix(final String a, final String b) {
-        final String x = a.toLowerCase(Locale.ROOT);
-        final String y = b.toLowerCase(Locale.ROOT);
-        if (x.length() < AFFIX || y.length() < AFFIX) {
-            return false;
+    /** Same text followed by at least {@link #DIGITS} digits, such as {@code Bot_1234} and {@code Bot_5521}. */
+    private static boolean sharesStem(final String a, final String b) {
+        final int cut = stemLength(a);
+        return cut >= STEM && cut == stemLength(b) && a.length() - cut >= DIGITS && a.regionMatches(true, 0, b, 0, cut);
+    }
+
+    private static int stemLength(final String name) {
+        int end = name.length();
+        while (end > 0 && Character.isDigit(name.charAt(end - 1))) {
+            end--;
         }
-        return x.regionMatches(0, y, 0, AFFIX) || x.regionMatches(x.length() - AFFIX, y, y.length() - AFFIX, AFFIX);
+        return end;
     }
 }

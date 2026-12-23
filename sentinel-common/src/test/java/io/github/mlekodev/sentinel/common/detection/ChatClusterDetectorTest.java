@@ -87,4 +87,23 @@ class ChatClusterDetectorTest {
         assertThat(ChatClusterDetector.normalize("FR33  R4NKS!!! @ 3x4mpl3")).isEqualTo("freranksaexampie");
         assertThat(ChatClusterDetector.levenshtein("kitten", "sitting")).isEqualTo(3);
     }
+
+    @Test
+    void commonShortPhrasesAreNeverClustered() {
+        for (final String phrase : new String[] {"dzień dobry", "siemanko", "hello everyone", "happy birthday!"}) {
+            for (int i = 0; i < 5; i++) {
+                assertThat(detector.observe(UUID.randomUUID(), phrase, T0.plusSeconds(i)))
+                        .as(phrase)
+                        .isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void shortMessagesWithTheSameLinkStillCluster() {
+        detector.observe(UUID.randomUUID(), "play.evil-server.net", T0);
+        detector.observe(UUID.randomUUID(), "go play.evil-server.net", T0.plusSeconds(1));
+        assertThat(detector.observe(UUID.randomUUID(), "play.evil-server.net!", T0.plusSeconds(2)))
+                .hasSize(3);
+    }
 }

@@ -210,4 +210,30 @@ class MovementReplayDetectorTest {
         detector.remove(leader);
         assertThat(detector.findLeaders(bot)).isEmpty();
     }
+
+    @Test
+    void playersWhoStandAndLookAroundOnceNeverMatch() {
+        final UUID a = UUID.randomUUID();
+        final UUID b = UUID.randomUUID();
+        for (int t = 0; t < 300; t++) {
+            feed(a, new double[] {0, 0, 0, t >= 150 && t < 160 ? 5 : 0, t >= 150 && t < 160 ? 2 : 0});
+            feed(b, new double[] {0, 0, 0, t >= 210 && t < 220 ? 6 : 0, t >= 210 && t < 220 ? 2.5 : 0});
+        }
+        assertThat(this.detector.findLeaders(a)).isEmpty();
+        assertThat(this.detector.findLeaders(b)).isEmpty();
+    }
+
+    @Test
+    void oneShortWalkIsNotACopy() {
+        final UUID a = UUID.randomUUID();
+        final UUID b = UUID.randomUUID();
+        for (int t = 0; t < 300; t++) {
+            final boolean first = t >= 150 && t < 175;
+            final boolean second = t >= 220 && t < 245;
+            feed(a, new double[] {first ? 0.2 : 0, 0, first ? 0.1 : 0, first ? 4 : 0, 0});
+            feed(b, new double[] {second ? 0.21 : 0, 0, second ? 0.09 : 0, second ? 4.5 : 0, 0});
+        }
+        assertThat(this.detector.findLeaders(a)).isEmpty();
+        assertThat(this.detector.findLeaders(b)).isEmpty();
+    }
 }

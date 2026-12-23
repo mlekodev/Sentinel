@@ -50,8 +50,11 @@ public final class ChatClusterDetector {
     /** Normalised messages shorter than this use edit distance instead of trigrams. */
     static final int SHORT_MESSAGE = 12;
 
-    /** Messages shorter than this after normalisation ("hi", "ok") are never clustered. */
-    static final int MIN_LENGTH = 6;
+    /**
+     * Messages shorter than this after normalisation are never clustered by their text. Real players greet, thank and
+     * congratulate each other with the same short phrases; a shared link still counts at any length.
+     */
+    static final int MIN_LENGTH = 20;
 
     private record Entry(UUID player, String text, Set<String> trigrams, Set<String> links, Instant time) {}
 

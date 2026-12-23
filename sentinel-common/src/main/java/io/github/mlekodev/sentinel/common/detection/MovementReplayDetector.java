@@ -64,6 +64,15 @@ public final class MovementReplayDetector {
     /** Channels that must vary for a comparison to count. */
     static final int MIN_ACTIVE_CHANNELS = 2;
 
+    /** Share of the window in which both players must walk, and in which both must turn, to be compared at all. */
+    static final double MIN_ACTIVITY = 0.4;
+
+    /** Horizontal distance per bucket that counts as walking, in blocks. */
+    static final double WALKING = 0.1;
+
+    /** Rotation per bucket that counts as turning, in degrees. */
+    static final double TURNING = 1.0;
+
     /** A detected copy: {@code follower} repeats {@code leader} {@code lagTicks} ticks later. */
     public record Match(UUID leader, UUID follower, int lagTicks, double correlation) {}
 
@@ -149,13 +158,24 @@ public final class MovementReplayDetector {
 
     /** Mean Pearson correlation of bucketed deltas over channels that vary in both series, or -1 when too few vary. */
     private double similarity(final History a, final History b, final int lag) {
+        // One short burst looks like any other once the best of many lags is picked, so both must keep moving.
+        if (!busy(a, lag) || !busy(b, 0)) {
+            return -1;
+        }
+        // One shared turn on a common route can dominate the whole window; a real copy matches in both halves.
+        final int half = this.buckets / 2;
+        return Math.min(correlation(a, b, lag, 0, half), correlation(a, b, lag, half, this.buckets));
+    }
+
+    private double correlation(final History a, final History b, final int lag, final int from, final int to) {
+        final int count = to - from;
         double total = 0;
         int active = 0;
         boolean rotation = false;
         for (int c = 0; c < CHANNELS; c++) {
             double sumX = 0;
             double sumY = 0;
-            for (int k = 0; k < this.buckets; k++) {
+            for (int k = from; k < to; k++) {
                 double x = 0;
                 double y = 0;
                 for (int j = 0; j < BUCKET_TICKS; j++) {
@@ -168,19 +188,19 @@ public final class MovementReplayDetector {
                 sumX += x;
                 sumY += y;
             }
-            final double meanX = sumX / this.buckets;
-            final double meanY = sumY / this.buckets;
+            final double meanX = sumX / count;
+            final double meanY = sumY / count;
             double cov = 0;
             double varX = 0;
             double varY = 0;
-            for (int k = 0; k < this.buckets; k++) {
+            for (int k = from; k < to; k++) {
                 final double x = this.bucketX[k] - meanX;
                 final double y = this.bucketY[k] - meanY;
                 cov += x * y;
                 varX += x * x;
                 varY += y * y;
             }
-            if (varX / this.buckets < MIN_VARIANCE || varY / this.buckets < MIN_VARIANCE) {
+            if (varX / count < MIN_VARIANCE || varY / count < MIN_VARIANCE) {
                 continue;
             }
             total += cov / Math.sqrt(varX * varY);
@@ -190,6 +210,24 @@ public final class MovementReplayDetector {
         // Water streams, pistons and vehicles move players identically without turning them; a replay bot
         // repeats the recorded rotation too, so at least one rotation channel must vary.
         return active >= MIN_ACTIVE_CHANNELS && rotation ? total / active : -1;
+    }
+
+    private boolean busy(final History history, final int lag) {
+        int walking = 0;
+        int turning = 0;
+        for (int k = 0; k < this.buckets; k++) {
+            double distance = 0;
+            double turn = 0;
+            for (int j = 0; j < BUCKET_TICKS; j++) {
+                final int tick = k * BUCKET_TICKS + j + lag;
+                distance += Math.hypot(history.get(tick, 0), history.get(tick, 2));
+                turn += Math.abs(history.get(tick, 3)) + Math.abs(history.get(tick, 4));
+            }
+            walking += distance >= WALKING ? 1 : 0;
+            turning += turn >= TURNING ? 1 : 0;
+        }
+        final double needed = this.buckets * MIN_ACTIVITY;
+        return walking >= needed && turning >= needed;
     }
 
     private static double clamp(final double value, final double limit) {

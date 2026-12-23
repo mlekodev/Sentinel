@@ -108,4 +108,29 @@ class NicknameDetectorTest {
         assertThat(NicknameDetector.shape("Bot_12a")).isEqualTo("Aaa_99a");
         assertThat(NicknameDetector.coarse("Aaa_99a")).isEqualTo("aaa_99a");
     }
+
+    @Test
+    void similarNamesOfRealPlayersAreNotASeries() {
+        for (final List<String> names : List.of(
+                List.of("Kuba_PL", "Maja_PL", "Olek_PL"),
+                List.of("Kacper12", "Kacper07", "Kacper99"),
+                List.of("xXDarekXx", "xXMarekXx", "xXJarekXx"),
+                List.of("Marcin", "Marian", "Marlon"))) {
+            for (final String name : names) {
+                assertThat(detector.observe(UUID.randomUUID(), name).risk())
+                        .as(name)
+                        .isZero();
+            }
+        }
+    }
+
+    @Test
+    void joinsMinutesApartAreNotASeries() {
+        final java.time.Instant start = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        for (int i = 0; i < 5; i++) {
+            assertThat(detector.observe(UUID.randomUUID(), "Bot_123" + i, start.plusSeconds(61L * i))
+                            .risk())
+                    .isZero();
+        }
+    }
 }
