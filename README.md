@@ -17,7 +17,8 @@
 
 <a href="https://getsentinel.xyz/"><img src="https://img.shields.io/badge/getsentinel.xyz-111111?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Website"></a>
 <a href="https://discord.gg/23tAVy2ye"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
-<a href="https://www.spigotmc.org/resources/sentinel.141832/"><img src="https://img.shields.io/badge/Download-DC181B?style=for-the-badge&logo=spigotmc&logoColor=white" alt="Download"></a>
+<a href="https://www.spigotmc.org/resources/sentinel.141832/"><img src="https://img.shields.io/badge/Download-Spigot%20%2F%20Paper-DC181B?style=for-the-badge&logo=spigotmc&logoColor=white" alt="Download for Spigot and Paper"></a>
+<a href="https://github.com/mlekodev/Sentinel/releases/latest"><img src="https://img.shields.io/badge/Download-Velocity-DC181B?style=for-the-badge&logo=github&logoColor=white" alt="Download for Velocity"></a>
 
 </div>
 
@@ -113,7 +114,7 @@ Starts at 15 joins per second and ends after 60 seconds below that rate. Staff w
 
 ## Installation
 
-Download the jar for your platform from [SpigotMC](https://www.spigotmc.org/resources/sentinel.141832/). The page covers both the Spigot and the Velocity jar. A Modrinth page is planned.
+Download the Spigot and Paper jar from [SpigotMC](https://www.spigotmc.org/resources/sentinel.141832/) and the Velocity jar from the [latest GitHub release](https://github.com/mlekodev/Sentinel/releases/latest). A Modrinth page is planned.
 
 ### Bukkit, Spigot and Paper
 
