@@ -72,7 +72,10 @@ public final class LimboListener extends PacketListenerAbstract {
         if (this.legacy != null && this.legacy.onClientPacket(event)) {
             return;
         }
-        final LimboSession session = this.sessions.get(event.getChannel());
+        // The client may send its brand before the server's first configuration packet; it must not be missed.
+        final LimboSession session = event.getPacketType() instanceof PacketType.Configuration.Client
+                ? sessionFor(event.getUser())
+                : this.sessions.get(event.getChannel());
         if (session != null && !session.done()) {
             try {
                 session.onClientPacket(event);
