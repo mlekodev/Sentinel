@@ -13,6 +13,7 @@ dependencies {
     // Bundled and relocated, so proxy owners install only Sentinel. New Minecraft versions need a newer
     // PacketEvents version here; Adventure, Gson, Netty and SLF4J come from the proxy.
     implementation(libs.packetevents.velocity)
+    testImplementation(libs.adventure.api) // The proxy provides it at runtime; PacketEvents classes need it to load.
 }
 
 tasks {

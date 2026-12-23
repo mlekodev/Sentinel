@@ -29,6 +29,7 @@ import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import io.github.mlekodev.sentinel.common.config.SentinelConfig;
+import io.github.mlekodev.sentinel.common.limbo.ConfigurationFingerprint;
 import io.github.mlekodev.sentinel.velocity.SentinelVelocity;
 import java.util.Map;
 import java.util.Set;
@@ -41,13 +42,12 @@ import org.jspecify.annotations.Nullable;
  * Holds every new player in the limbo before Velocity connects them to a backend, and routes their packets.
  *
  * <p>Velocity waits for {@link PostLoginEvent} before choosing the initial server, so pausing it keeps a bot away
- * from every backend. Players without a configuration phase (older than 1.20.5) are never paused here: Sentinel for
- * Velocity, like for Paper, supports 1.20.5+ clients in the limbo.
+ * from every backend. Every client version Velocity accepts goes through the limbo.
  */
 public final class LimboListener extends PacketListenerAbstract {
 
-    /** Protocol of 1.20.5, the first with known packs. */
-    private static final int MIN_PROTOCOL = 766;
+    /** Protocol of 1.20.5, the first with known packs; older clients need {@link LegacyRegistries}. */
+    private static final int KNOWN_PACKS_PROTOCOL = 766;
 
     private final SentinelVelocity plugin;
     private final Map<Object, LimboSession> sessions = new ConcurrentHashMap<>();
@@ -81,13 +81,11 @@ public final class LimboListener extends PacketListenerAbstract {
             }
             return null;
         }
-        if (player.getProtocolVersion().getProtocol() < MIN_PROTOCOL) {
-            // Older clients reach the backend through ViaVersion; Sentinel on the backend verifies them there.
-            return null;
-        }
         final int protocol = player.getProtocolVersion().getProtocol();
-        final @Nullable LimboData data = LimboData.forProtocol(protocol);
-        if (data == null) {
+        final boolean modern = protocol >= KNOWN_PACKS_PROTOCOL;
+        final @Nullable LimboData data = modern ? LimboData.forProtocol(protocol) : null;
+        final @Nullable LegacyRegistries legacy = modern ? null : LegacyRegistries.forProtocol(protocol);
+        if (data == null && legacy == null) {
             // Velocity accepts a Minecraft version newer than this Sentinel build. Without that version's
             // registries the client would crash in the limbo, so such players skip it until Sentinel is updated.
             if (this.warnedNewProtocol.compareAndSet(false, true)) {
@@ -111,7 +109,15 @@ public final class LimboListener extends PacketListenerAbstract {
         }
         final LimboSession prepared;
         try {
-            prepared = new LimboSession(this.plugin, player, user, data, this.blocked::add);
+            prepared = data != null
+                    ? new LimboSession(this.plugin, player, user, data, this.blocked::add)
+                    : new LimboSession(
+                            this.plugin,
+                            player,
+                            user,
+                            legacy,
+                            protocol >= ConfigurationFingerprint.PROTOCOL_1_20_2,
+                            this.blocked::add);
         } catch (final RuntimeException error) {
             // Never hold a player in a limbo that cannot work; warn once and let the rest of Sentinel protect them.
             if (this.warnedBroken.compareAndSet(false, true)) {

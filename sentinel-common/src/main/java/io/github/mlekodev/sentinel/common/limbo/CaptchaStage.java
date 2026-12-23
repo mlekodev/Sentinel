@@ -20,6 +20,7 @@ package io.github.mlekodev.sentinel.common.limbo;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.chat.ChatTypes;
 import com.github.retrooper.packetevents.protocol.chat.message.ChatMessageLegacy;
+import com.github.retrooper.packetevents.protocol.chat.message.ChatMessage_v1_16;
 import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
@@ -89,6 +90,8 @@ public final class CaptchaStage {
 
     /** Index of the first hotbar slot in the player inventory container. */
     private static final int HOTBAR_CONTAINER_SLOT = 36;
+    /** The sender of messages that come from the server, not a player. */
+    private static final java.util.UUID NO_SENDER = new java.util.UUID(0, 0);
 
     /** Keeps the client from timing out while the player reads the map. */
     private static final long KEEP_ALIVE_MILLIS = 10_000;
@@ -100,7 +103,8 @@ public final class CaptchaStage {
     private final double difficulty;
     private final List<CaptchaGenerator> generators;
     private final Listener listener;
-    private final int mapId = SEEDS.nextInt(1, Integer.MAX_VALUE);
+    /** Fits 16 bits: clients up to 1.12 read it from the item's damage value, a short. */
+    private final int mapId = 1 + SEEDS.nextInt(Short.MAX_VALUE);
 
     private int attemptsLeft;
     private int generation;
@@ -253,6 +257,12 @@ public final class CaptchaStage {
         // Multi-canvas challenges are not produced yet; only the first canvas is shown.
         final byte[] canvas = current.frames().get(this.frame).get(0);
         final int size = CaptchaChallenge.MAP_SIZE;
+        if (this.user.getClientVersion().isOlderThan(ClientVersion.V_1_8)) {
+            for (int column = 0; column < size; column++) {
+                this.user.sendPacketSilently(new LegacyMapColumn(this.mapId, canvas, size, column));
+            }
+            return;
+        }
         this.user.sendPacketSilently(
                 new WrapperPlayServerMapData(this.mapId, (byte) 0, false, true, List.of(), size, size, 0, 0, canvas));
     }
@@ -270,9 +280,11 @@ public final class CaptchaStage {
         if (this.user.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_19)) {
             this.user.sendPacketSilently(new WrapperPlayServerSystemChatMessage(false, message));
         } else {
-            // System chat only exists since 1.19; older clients read the classic chat packet.
-            this.user.sendPacketSilently(
-                    new WrapperPlayServerChatMessage(new ChatMessageLegacy(message, ChatTypes.SYSTEM)));
+            // System chat only exists since 1.19; older clients read the classic chat packet, with a sender since 1.16.
+            this.user.sendPacketSilently(new WrapperPlayServerChatMessage(
+                    this.user.getClientVersion().isNewerThanOrEquals(ClientVersion.V_1_16)
+                            ? new ChatMessage_v1_16(message, ChatTypes.SYSTEM, NO_SENDER)
+                            : new ChatMessageLegacy(message, ChatTypes.SYSTEM)));
         }
     }
 

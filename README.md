@@ -32,11 +32,11 @@ Install it on Bukkit, Spigot or Paper to protect a single server, or on Velocity
 | Platform | Version | Java | Minecraft clients |
 | --- | --- | --- | --- |
 | Bukkit, Spigot, Paper and forks | 1.8.8 or newer | 17 or newer | Those your server accepts |
-| Velocity | 3.5 or newer | 21 (25 for Velocity 4.x) | 1.20.5 or newer for limbo and captcha |
+| Velocity | 3.5 or newer | 21 (25 for Velocity 4.x) | Every version Velocity accepts (1.7.2 or newer) |
 
 One jar covers every server version. PacketEvents, Adventure and the other libraries Sentinel needs are bundled in both jars. ViaVersion and ViaBackwards are optional.
 
-Servers older than 1.20.2 have no configuration phase, so the player is already in the world when the limbo starts. There Sentinel hides the player, blocks everything except the world itself, runs the checks and the captcha, and then asks the player to join again. That second join, within 10 minutes, goes straight in.
+Minecraft versions older than 1.20.2 have no configuration phase, so on such a server the player is already in the world when the limbo starts. There Sentinel hides the player, blocks everything except the world itself, runs the checks and the captcha, and then asks the player to join again. That second join, within 10 minutes, goes straight in. On Velocity the same happens to clients older than 1.20.2; they never reach a backend before they pass.
 
 Paper 1.8.8 on Java 17 drops every connection with `Unable to access address of buffer` unless you set `use-native-transport=false` in `server.properties`. This happens without Sentinel too.
 
@@ -124,7 +124,7 @@ The proxy keeps its own ban list in `bans.tsv`. Movement detection is not availa
 
 ### Running on both
 
-If all players use Minecraft 1.20.5 or newer, Sentinel is only needed on the proxy. Older clients skip the limbo and captcha there, so install Sentinel on the backends too if you accept them through ViaVersion.
+Sentinel on the proxy checks every client version, so backends that only accept players from the proxy do not need it. Install it there too for movement detection.
 
 Backends can only skip players the proxy already verified on Paper, which exposes the proxy's proof before login. On Spigot backends, those players go through the limbo again.
 

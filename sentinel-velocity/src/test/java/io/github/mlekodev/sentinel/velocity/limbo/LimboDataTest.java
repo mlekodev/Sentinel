@@ -36,6 +36,17 @@ class LimboDataTest {
     }
 
     @Test
+    void bundlesRegistriesForEveryOlderProtocol() {
+        for (final int protocol :
+                new int[] {735, 736, 751, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765}) {
+            final LegacyRegistries data = LegacyRegistries.forProtocol(protocol);
+            assertThat(data).as("protocol %d", protocol).isNotNull();
+            assertThat(data.codec()).as("protocol %d", protocol).isNotNull();
+        }
+        assertThat(LegacyRegistries.forProtocol(47).codec()).isNull();
+    }
+
+    @Test
     void keepsTagsOfSyncedAndBuiltInRegistriesOnly() {
         final LimboData data = LimboData.parse(List.of(
                 "registry minecraft:enchantment",

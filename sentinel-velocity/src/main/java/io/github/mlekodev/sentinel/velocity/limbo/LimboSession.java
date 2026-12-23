@@ -86,6 +86,10 @@ import org.jspecify.annotations.Nullable;
  * sends the client back to configuration and resumes Velocity, which then connects the backend as usual. Every
  * client packet during the trip is cancelled inside PacketEvents' decoder, so Velocity never sees it. Everything
  * runs on the connection's event loop.
+ *
+ * <p>Clients on 1.20.2-1.20.4 get their registries as full data instead of names. Older clients have no configuration
+ * phase: they enter the limbo straight from login, and since they cannot be handed back to Velocity afterwards, a
+ * player who passes gets a one-time pass and is asked to join again.
  */
 final class LimboSession {
 
@@ -110,8 +114,17 @@ final class LimboSession {
     private final Consumer<Player> block;
     private final ClientVersion version;
     private final List<WrapperConfigServerRegistryData> registryPackets;
-    private final ConfigurationTags tagsPacket;
-    private final int overworldId;
+    /** {@code null} before 1.20.5: those clients keep working without tags until the backend sends its own. */
+    private final @Nullable ConfigurationTags tagsPacket;
+    /** The dimension in the join packet; {@code null} when the data has no overworld. */
+    private final @Nullable DimensionTypeRef dimension;
+    /** Registry data inside the join packet, 1.16-1.20.1 only. */
+    private final @Nullable NBTCompound joinCodec;
+    /** Whether the client has a configuration phase (1.20.2+) to go through and return to. */
+    private final boolean configurable;
+    /** Whether the client agrees on known packs (1.20.5+). */
+    private final boolean knownPacks;
+
     private final ConfigurationFingerprint fingerprint = new ConfigurationFingerprint();
 
     private Phase phase = Phase.KNOWN_PACKS;
@@ -136,16 +149,70 @@ final class LimboSession {
             final User user,
             final LimboData data,
             final Consumer<Player> block) {
-        this.block = block;
         // Built up front: if PacketEvents changed, the listener sees the failure before the player is held.
-        this.registryPackets = data.registryPackets();
-        this.tagsPacket = data.tagsPacket();
-        this.overworldId = data.indexOf("minecraft:dimension_type", OVERWORLD.toString());
+        this(
+                plugin,
+                player,
+                user,
+                block,
+                data.registryPackets(),
+                data.tagsPacket(),
+                dimensionOf(data),
+                null,
+                true,
+                true);
+    }
+
+    /** A client before 1.20.5. */
+    LimboSession(
+            final SentinelVelocity plugin,
+            final Player player,
+            final User user,
+            final LegacyRegistries data,
+            final boolean configurable,
+            final Consumer<Player> block) {
+        this(
+                plugin,
+                player,
+                user,
+                block,
+                configurable ? List.of(new WrapperConfigServerRegistryData(data.codec())) : List.of(),
+                null,
+                data.dimension(),
+                configurable ? null : data.codec(),
+                configurable,
+                false);
+    }
+
+    private LimboSession(
+            final SentinelVelocity plugin,
+            final Player player,
+            final User user,
+            final Consumer<Player> block,
+            final List<WrapperConfigServerRegistryData> registryPackets,
+            final @Nullable ConfigurationTags tagsPacket,
+            final @Nullable DimensionTypeRef dimension,
+            final @Nullable NBTCompound joinCodec,
+            final boolean configurable,
+            final boolean knownPacks) {
+        this.block = block;
+        this.registryPackets = registryPackets;
+        this.tagsPacket = tagsPacket;
+        this.dimension = dimension;
+        this.joinCodec = joinCodec;
+        this.configurable = configurable;
+        this.knownPacks = knownPacks;
         this.plugin = plugin;
         this.player = player;
         this.user = user;
         this.channel = (Channel) user.getChannel();
         this.version = user.getClientVersion();
+    }
+
+    private static @Nullable DimensionTypeRef dimensionOf(final LimboData data) {
+        // Since 1.20.5 the dimension is sent as its index in the registry from configuration.
+        final int index = data.indexOf("minecraft:dimension_type", OVERWORLD.toString());
+        return index < 0 ? null : new DimensionTypeRef.IdRef(index);
     }
 
     /** Attaches the paused login event; returns this session. */
@@ -172,6 +239,11 @@ final class LimboSession {
 
     /** Starts the trip; event loop. */
     void start() {
+        if (!this.channel.isActive()) {
+            // Another listener disconnected the player before the limbo began.
+            onClose();
+            return;
+        }
         this.startedNanos = System.nanoTime();
         final String brand = this.player.getClientBrand();
         if (brand != null) {
@@ -181,6 +253,14 @@ final class LimboSession {
         this.deadline = this.channel
                 .eventLoop()
                 .schedule(() -> fail("timeout"), Math.max(1, config.timeoutSeconds), TimeUnit.SECONDS);
+        if (!this.configurable) {
+            enterLimbo();
+            return;
+        }
+        if (!this.knownPacks) {
+            sendRegistries();
+            return;
+        }
         // Offer the core pack for every release that shares this protocol; the client answers with its own.
         final List<KnownPack> packs = new ArrayList<>();
         for (final String release : this.player.getProtocolVersion().getVersionsSupportedBy()) {
@@ -257,7 +337,9 @@ final class LimboSession {
         for (final var packet : this.registryPackets) {
             this.user.sendPacketSilently(packet);
         }
-        this.user.sendPacketSilently(this.tagsPacket);
+        if (this.tagsPacket != null) {
+            this.user.sendPacketSilently(this.tagsPacket);
+        }
         this.user.sendPacketSilently(
                 new WrapperConfigServerUpdateEnabledFeatures(Set.of(ResourceLocation.minecraft("vanilla"))));
         this.phase = Phase.FINISHING;
@@ -274,8 +356,8 @@ final class LimboSession {
             returnToConfiguration();
             return;
         }
-        final int overworld = this.overworldId;
-        if (overworld < 0) {
+        final DimensionTypeRef overworld = this.dimension;
+        if (overworld == null) {
             fail("no-overworld-dimension");
             return;
         }
@@ -287,9 +369,11 @@ final class LimboSession {
 
         final SplittableRandom random = new SplittableRandom(RANDOM.nextLong());
         this.spawnTeleportId = random.nextInt(1, Integer.MAX_VALUE);
-        this.user.sendPacketSilently(joinGame(random.nextInt(1, Integer.MAX_VALUE), overworld));
+        this.user.sendPacketSilently(joinGame(random.nextInt(1, Integer.MAX_VALUE), overworld, this.joinCodec));
         this.user.sendPacketSilently(new WrapperPlayServerPlayerPositionAndLook(
                 0.5, 100.0, 0.5, random.nextFloat(-180f, 180f), 0f, (byte) 0, this.spawnTeleportId, false));
+        // Clients before 1.9 leave the loading screen on the position packet and confirm nothing.
+        this.spawnConfirmed = this.version.isOlderThan(ClientVersion.V_1_9);
         sendTerrain();
         this.keepAlive = this.channel
                 .eventLoop()
@@ -428,6 +512,10 @@ final class LimboSession {
     // ---- outcome ------------------------------------------------------------------------------
 
     private void returnToConfiguration() {
+        if (!this.configurable) {
+            askToRejoin();
+            return;
+        }
         this.phase = Phase.RETURNING;
         cancel(this.ticker);
         this.user.sendPacketSilently(new WrapperPlayServerConfigurationStart());
@@ -438,6 +526,23 @@ final class LimboSession {
         this.user.setDecoderState(ConnectionState.CONFIGURATION);
         this.user.setEncoderState(ConnectionState.CONFIGURATION);
         finish();
+        recordPassed();
+        resume();
+    }
+
+    /** A client without a configuration phase cannot be handed to Velocity: its next join goes straight in. */
+    private void askToRejoin() {
+        finish();
+        this.plugin.verified().grantPass(this.player.getUniqueId());
+        recordPassed();
+        this.user.sendPacketSilently(new WrapperPlayServerDisconnect(
+                this.plugin.messages().render(this.plugin.messages().defaultLocale(), "disconnect.verified")));
+        this.block.accept(this.player);
+        this.channel.close();
+        resume();
+    }
+
+    private void recordPassed() {
         final long millis =
                 Duration.ofNanos(System.nanoTime() - this.startedNanos).toMillis();
         this.plugin.statistics().recordVerified();
@@ -454,7 +559,6 @@ final class LimboSession {
                         name(),
                         this.player.getRemoteAddress().getAddress(),
                         this.risk));
-        resume();
     }
 
     private void fail(final String reason) {
@@ -547,8 +651,14 @@ final class LimboSession {
     /** Lets a vanilla client leave the "Loading terrain" screen; it may fly so it never falls. */
     private void sendTerrain() {
         this.user.sendPacketSilently(new WrapperPlayServerPlayerAbilities(true, true, true, false, 0.05f, 0.1f));
-        this.user.sendPacketSilently(
-                new WrapperPlayServerChangeGameState(WrapperPlayServerChangeGameState.Reason.START_LOADING_CHUNKS, 0f));
+        if (this.version.isOlderThan(ClientVersion.V_1_18)) {
+            // These clients leave the loading screen on the position packet and need no chunk.
+            return;
+        }
+        if (this.version.isNewerThanOrEquals(ClientVersion.V_1_20_3)) {
+            this.user.sendPacketSilently(new WrapperPlayServerChangeGameState(
+                    WrapperPlayServerChangeGameState.Reason.START_LOADING_CHUNKS, 0f));
+        }
         final BaseChunk[] sections = new BaseChunk[OVERWORLD_SECTIONS];
         for (int i = 0; i < sections.length; i++) {
             final Chunk_v1_18 section = new Chunk_v1_18(this.version);
@@ -569,15 +679,16 @@ final class LimboSession {
         this.user.sendPacketSilently(new WrapperPlayServerChunkData(column, light));
     }
 
-    private static WrapperPlayServerJoinGame joinGame(final int entityId, final int dimensionId) {
+    private static WrapperPlayServerJoinGame joinGame(
+            final int entityId, final DimensionTypeRef dimension, final @Nullable NBTCompound codec) {
         return new WrapperPlayServerJoinGame(
                 entityId,
                 false,
                 GameMode.ADVENTURE,
                 GameMode.ADVENTURE,
                 List.of(OVERWORLD.toString()),
-                null,
-                new DimensionTypeRef.IdRef(dimensionId),
+                codec,
+                dimension,
                 Difficulty.PEACEFUL,
                 OVERWORLD.toString(),
                 0L,
