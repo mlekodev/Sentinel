@@ -161,6 +161,13 @@ final class LegacyLimboSession {
         }
         // Nothing the player does in the limbo reaches the server.
         event.setCancelled(true);
+        // The confirmation can arrive before start() has run; it is sent only once, so it must not be lost.
+        final boolean confirmsSpawn = !this.spawnConfirmed
+                && event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM
+                && new WrapperPlayClientTeleportConfirm(event).getTeleportId() == this.spawnTeleportId;
+        if (confirmsSpawn) {
+            this.spawnConfirmed = true;
+        }
         if (!this.started) {
             return;
         }
@@ -168,11 +175,7 @@ final class LegacyLimboSession {
             this.captcha.onPacket(event);
             return;
         }
-        if (!this.spawnConfirmed
-                && event.getPacketType() == PacketType.Play.Client.TELEPORT_CONFIRM
-                && new WrapperPlayClientTeleportConfirm(event).getTeleportId() == this.spawnTeleportId) {
-            this.spawnConfirmed = true;
-        } else if (this.checks != null) {
+        if (!confirmsSpawn && this.checks != null) {
             this.checks.handle(event);
         }
         settle();
