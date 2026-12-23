@@ -93,7 +93,11 @@ public final class SentinelPlugin extends JavaPlugin implements LimboHost {
     @Override
     public void onLoad() {
         // PacketEvents is bundled (relocated) inside Sentinel, so Sentinel starts it itself.
-        PacketEvents.setAPI(SpigotPacketEventsBuilder.build(this, new PacketEventsSettings().checkForUpdates(false)));
+        PacketEvents.setAPI(SpigotPacketEventsBuilder.build(
+                this,
+                new PacketEventsSettings()
+                        .checkForUpdates(false)
+                        .customResourceProvider(new PackedMappings(() -> getResource("mappings.xz")))));
         PacketEvents.getAPI().load();
     }
 

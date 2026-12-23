@@ -36,7 +36,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Sentinel-Spigot
-          path: sentinel-spigot/build/libs/Sentinel-Spigot-*.jar
+          path: |
+            sentinel-spigot/build/libs/Sentinel-Spigot-*.jar
+            !sentinel-spigot/build/libs/*-full.jar
           if-no-files-found: error
 
       - name: Upload Velocity jar

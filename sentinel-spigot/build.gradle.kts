@@ -1,4 +1,8 @@
+import java.io.DataOutputStream
+import java.util.zip.GZIPInputStream
 import java.util.zip.ZipFile
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
 
 plugins {
     id("sentinel.java-conventions")
@@ -12,7 +16,10 @@ description = "Sentinel plugin for Bukkit, Spigot and Paper 1.8.8+."
 // Gradle resolve them anyway. Compatibility with old servers is enforced by what the code calls, not by this.
 java { disableAutoTargetJvm() }
 
+val proguard by configurations.creating
+
 dependencies {
+    proguard(libs.proguard)
     implementation(project(":sentinel-common"))
     compileOnly(libs.spigot.api)
     // Spigot has neither SLF4J nor Adventure, and 1.8 ships a Gson too old for the shared code: bundle and
@@ -29,18 +36,20 @@ dependencies {
     // Bundled and relocated, so server owners do not install PacketEvents themselves.
     implementation(libs.packetevents.spigot)
     implementation(libs.bstats.bukkit)
+    implementation(libs.xz)
 }
 
 tasks {
     shadowJar {
         archiveBaseName = "Sentinel-Spigot"
-        archiveClassifier = ""
+        archiveClassifier = "full"
         val base = "io.github.mlekodev.sentinel.libs"
         relocate("org.spongepowered.configurate", "$base.configurate")
         relocate("org.yaml.snakeyaml", "$base.snakeyaml")
         relocate("org.bstats", "$base.bstats")
         relocate("io.leangen.geantyref", "$base.geantyref")
         relocate("net.kyori", "$base.kyori")
+        relocate("org.tukaani.xz", "$base.xz")
         relocate("org.slf4j", "$base.slf4j")
         relocate("com.google.gson", "$base.gson")
         relocate("com.github.retrooper.packetevents", "$base.packetevents.api")
@@ -60,12 +69,63 @@ tasks {
         }
         mergeServiceFiles()
     }
+    // PacketEvents' mapping files are nearly the same for every Minecraft version; packed together they take a
+    // fraction of the space. PackedMappings reads them back.
+    val packMappings by registering {
+        val full = shadowJar.flatMap { it.archiveFile }
+        val packed = layout.buildDirectory.dir("packed-mappings")
+        inputs.file(full)
+        outputs.dir(packed)
+        doLast {
+            ZipFile(full.get().asFile).use { zip ->
+                // The big block files go last, so reading a small one never unpacks them.
+                val entries = zip.entries().asSequence().filter { it.name.endsWith(".nbt") }
+                    .sortedWith(compareBy({ "/block_state/" in it.name }, { it.name })).toList()
+                check(entries.isNotEmpty()) { "No mapping files found" }
+                val options = LZMA2Options(9).apply { dictSize = 8 shl 20 }
+                val target = packed.get().file("mappings.xz").asFile
+                DataOutputStream(XZOutputStream(target.outputStream().buffered(), options)).use { out ->
+                    out.writeInt(entries.size)
+                    for (entry in entries) {
+                        val data = GZIPInputStream(zip.getInputStream(entry)).use { it.readBytes() }
+                        out.writeUTF(entry.name)
+                        out.writeInt(data.size)
+                        out.write(data)
+                    }
+                }
+            }
+        }
+    }
+    // SpigotMC accepts at most 4 MB: drop the library classes Sentinel never reaches.
+    val shrinkJar = register<JavaExec>("shrinkJar") {
+        val full = shadowJar.flatMap { it.archiveFile }
+        val rules = layout.projectDirectory.file("shrink.pro").asFile
+        val small = layout.buildDirectory.file("libs/Sentinel-Spigot-${project.version}.jar")
+        val libraries = files(configurations.compileClasspath).filter {
+            it.name.startsWith("spigot-api") || it.name.startsWith("netty")
+        }
+        val jmods = javaLauncher.map { it.metadata.installationPath.dir("jmods").asFile }
+        val packed = files(packMappings)
+        inputs.files(full, rules, libraries, packed)
+        outputs.file(small)
+        classpath = files(proguard)
+        mainClass = "proguard.ProGuard"
+        argumentProviders.add(CommandLineArgumentProvider {
+            val jdk = jmods.get().listFiles().orEmpty().filter { it.extension == "jmod" }
+                .map { "${it.path}(!**.jar;!module-info.class)" }
+            listOf("-injars", "${full.get().asFile.path}(!**.nbt,!META-INF/maven/**,!META-INF/versions/**)", "-injars", packed.singleFile.path, "-outjars", small.get().asFile.path) +
+                (jdk + libraries.files.map { it.path }).flatMap { listOf("-libraryjars", it) } +
+                "@${rules.path}"
+        })
+    }
     // Paper's plugin remapper rejects jars with duplicate entries; fail the build instead of shipping one.
     val checkJar by registering {
-        dependsOn(shadowJar)
-        val jar = shadowJar.flatMap { it.archiveFile }
+        dependsOn(shrinkJar)
+        val jar = layout.buildDirectory.file("libs/Sentinel-Spigot-${project.version}.jar")
         inputs.file(jar)
         doLast {
+            val size = jar.get().asFile.length()
+            check(size <= 4_000_000) { "${jar.get().asFile.name} is $size bytes; SpigotMC accepts at most 4 MB" }
             ZipFile(jar.get().asFile).use { zip ->
                 val duplicates = zip.entries().asSequence().map { it.name }.groupingBy { it }.eachCount()
                     .filterValues { it > 1 }.keys
@@ -73,7 +133,14 @@ tasks {
             }
         }
     }
-    assemble { dependsOn(shadowJar) }
+    test {
+        val packed = files(packMappings)
+        inputs.files(packed)
+        jvmArgumentProviders.add(CommandLineArgumentProvider {
+            listOf("-Dsentinel.packed=${packed.singleFile.resolve("mappings.xz")}")
+        })
+    }
+    assemble { dependsOn(shrinkJar) }
     check { dependsOn(checkJar) }
     jar { archiveClassifier = "plain" }
     runServer {
