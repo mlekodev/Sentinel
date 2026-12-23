@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Start it by hand on the tag when GitHub did not react to the push.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -27,6 +29,12 @@ jobs:
         id: version
         run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Read the changelog
+        run: |
+          case "$GITHUB_REF" in refs/tags/v*) ;; *) echo "Run this on a version tag"; exit 1 ;; esac
+          awk -v v="## ${{ steps.version.outputs.value }}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no section for this version"; exit 1; }
+
       - name: Build
         run: ./gradlew build -Pversion=${{ steps.version.outputs.value }} --console=plain
 
@@ -40,4 +48,4 @@ jobs:
             sentinel-spigot/build/libs/Sentinel-Spigot-${{ steps.version.outputs.value }}.jar \
             sentinel-velocity/build/libs/Sentinel-Velocity-${{ steps.version.outputs.value }}.jar \
             --title "Sentinel ${{ steps.version.outputs.value }}" \
-            --generate-notes $prerelease
+            --notes-file notes.md $prerelease
