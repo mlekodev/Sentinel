@@ -133,4 +133,40 @@ class NicknameDetectorTest {
                     .isZero();
         }
     }
+
+    @Test
+    void flagsGeneratedPatterns() {
+        for (final List<String> names : List.of(
+                List.of("liproxy1", "liproxy2", "liproxy3"),
+                List.of("liproxy9", "liproxy11", "liproxy10"),
+                List.of("liproxy_rUT", "liproxy_ogO", "liproxy_kWz"),
+                List.of("liproxyrUT", "liproxyogO", "liproxykWz"),
+                List.of("83749201", "19384756", "55820174", "90127364"),
+                List.of("a8f3k2q9", "z1x7c4v2", "p0o9i8u7", "m3n5b6v1"))) {
+            final NicknameDetector fresh = new NicknameDetector(200, 3);
+            NicknameDetector.Result last = null;
+            for (final String name : names) {
+                last = fresh.observe(UUID.randomUUID(), name);
+            }
+            assertThat(last.risk()).as(names.toString()).isEqualTo(NicknameDetector.SERIES_RISK);
+            assertThat(last.series()).as(names.toString()).hasSize(names.size());
+        }
+    }
+
+    @Test
+    void namesWithACommonWordAreNotGenerated() {
+        for (final List<String> names : List.of(
+                List.of("Mateusz1", "Mateusz5", "Mateusz9"),
+                List.of("Team_Kuba", "Team_Maja", "Team_Olek"),
+                List.of("ProGamer", "ProMiner", "ProKiller"),
+                List.of("DarkAngel", "DarkKnight", "DarkWolf"),
+                List.of("Kuba2010", "Maja2011", "Olek2012"))) {
+            final NicknameDetector fresh = new NicknameDetector(200, 3);
+            for (final String name : names) {
+                assertThat(fresh.observe(UUID.randomUUID(), name).risk())
+                        .as(name)
+                        .isZero();
+            }
+        }
+    }
 }
