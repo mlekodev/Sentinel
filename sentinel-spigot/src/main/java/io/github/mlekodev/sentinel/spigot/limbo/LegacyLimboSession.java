@@ -124,6 +124,10 @@ final class LegacyLimboSession {
         if (this.done) {
             return;
         }
+        if (type == PacketType.Play.Server.DISCONNECT) {
+            // A ban, a kick or a server stop: the player must see the reason.
+            return;
+        }
         if (type == PacketType.Play.Server.KEEP_ALIVE) {
             // Answer for the player, so the server never times them out while they are in the limbo.
             final long id = new WrapperPlayServerKeepAlive(event).getId();
