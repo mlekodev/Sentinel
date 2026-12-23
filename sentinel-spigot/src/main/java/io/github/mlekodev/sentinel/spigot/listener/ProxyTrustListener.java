@@ -47,42 +47,54 @@ public final class ProxyTrustListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPreLogin(final AsyncPlayerPreLoginEvent event) {
+        if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            return;
+        }
         final String secret = this.plugin.sentinelConfig().proxy.sharedSecret;
-        if (secret.isBlank() || event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
-            return;
-        }
-        final Collection<?> properties = properties(event);
-        if (properties == null) {
-            return;
-        }
-        for (final Object property : properties) {
-            final String name = string(property, "getName");
-            final String value = string(property, "getValue");
-            if (ProxyVerification.PROPERTY.equals(name)
-                    && value != null
-                    && ProxyVerification.valid(secret, event.getUniqueId(), value, System.currentTimeMillis())) {
-                this.plugin.verified().grantPass(event.getUniqueId());
-                return;
-            }
-        }
-    }
-
-    private Collection<?> properties(final AsyncPlayerPreLoginEvent event) {
+        final String proof;
         try {
-            final Object profile =
-                    event.getClass().getMethod("getPlayerProfile").invoke(event);
-            final Object properties =
-                    profile.getClass().getMethod("getProperties").invoke(profile);
-            return properties instanceof final Collection<?> collection ? collection : null;
+            proof = takeProof(event);
         } catch (final ReflectiveOperationException | RuntimeException error) {
-            if (WARNED.compareAndSet(false, true)) {
+            if (!secret.isBlank() && WARNED.compareAndSet(false, true)) {
                 this.plugin
                         .slf4j()
                         .warn("proxy.shared-secret is set, but this server cannot read profile properties before"
                                 + " login (Paper only); players verified on the proxy are checked here again");
             }
+            return;
+        }
+        if (proof != null
+                && !secret.isBlank()
+                && ProxyVerification.valid(secret, event.getUniqueId(), proof, System.currentTimeMillis())) {
+            this.plugin.verified().grantPass(event.getUniqueId());
+        }
+    }
+
+    /**
+     * Reads the proof and removes it from the profile, valid or not: the server sends profile properties to every
+     * player who sees this one, and the proof is nobody else's business.
+     */
+    private static String takeProof(final AsyncPlayerPreLoginEvent event) throws ReflectiveOperationException {
+        final Method getter = event.getClass().getMethod("getPlayerProfile");
+        final Object profile = getter.invoke(event);
+        final Object properties = profile.getClass().getMethod("getProperties").invoke(profile);
+        if (!(properties instanceof final Collection<?> collection)) {
             return null;
         }
+        String proof = null;
+        for (final Object property : collection) {
+            if (ProxyVerification.PROPERTY.equals(string(property, "getName"))) {
+                proof = string(property, "getValue");
+                break;
+            }
+        }
+        if (proof != null) {
+            profile.getClass().getMethod("removeProperty", String.class).invoke(profile, ProxyVerification.PROPERTY);
+            event.getClass()
+                    .getMethod("setPlayerProfile", getter.getReturnType())
+                    .invoke(event, profile);
+        }
+        return proof;
     }
 
     private static String string(final Object target, final String getter) {
